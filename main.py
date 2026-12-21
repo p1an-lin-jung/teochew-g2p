@@ -76,3 +76,13 @@ print(num_to_chinese('120'))
 
 print(num_to_chinese_smart('15'))
 print(num_to_chinese_smart('120'))
+
+
+## 模型模式（g2pW，需 pip install onnxruntime numpy；首次使用自动下载模型，huggingface 连不上时改用 hf-mirror.com）
+try:
+    model_tool = pyPengIm(mode='model')
+    print(model_tool.pinyin('我在潮汕食粿条，爱食工夫茶。')['pinyin_seq'])
+    print(model_tool.pinyin('恁揭阳', accent='ky')['result'])        # 口音转换、拼音方案等用法与规则模式相同
+    print(pinyin_tool.pinyin('陈氏大宗祠在许厝山', mode='model')['pinyin_seq'])  # 也可以按次切换模式
+except ImportError as e:
+    print(e)

@@ -1,7 +1,13 @@
 """
 口音互转：任意口音 -> 任意口音（经府城音中转）。
 
-口音映射表 ``pypengim/data/accent_convert/to_*.txt`` 记录的是 ``汉字_府城音节#目标口音音节``，
+府城 -> 某口音的转换在 ``pypengim/data/accent_convert/accent.yaml`` 里配置，按优先级：
+
+1. 特例表 ``to_*.txt``：词级 ``词_府城读音#目标读音``，字级 ``字_府城音节#目标音节``；
+2. 条件规则 ``rules.conditional``：限定声母（及声调）的韵母映射，如揭阳 b 声母 8 调 ig -> iag；
+3. 总体规则 ``rules.finals``：韵母映射，如揭阳 ing -> êng，声母、声调不变；
+4. 都没命中则与府城相同。
+
 只能府城 -> 其它口音。要反过来或在两个非府城口音之间互转，需要先还原成府城音节：
 
 * 知道汉字时（``convert_char``、``convert_word``）：用 (汉字, 本口音读音) 反查，
@@ -9,43 +15,38 @@
 * 只有音节时（``candidates``）：同一个音节可能对应多个府城音节，返回按字数排序的候选，
   仅作参考，不保证唯一。
 
-口音代码：tc 府城、ky 揭阳、st 汕头、th 澄海、gz_c 金石-经典、gz_g 金石-泛、ap 庵埠。
+口音代码：tc 府城、hs 现代府城、bh 枫凤、ky 揭阳、st 汕头、th 澄海、gz_c 金石-经典、gz_g 金石-泛、ap 庵埠。
 """
 import collections
 import os
 
 import yaml
 
-_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
-_ACCENT_DIR = os.path.join(_DATA_DIR, 'accent_convert')
-_VOCAB_DIR = os.path.join(_DATA_DIR, 'char_dict')
-_VOCAB_FILES = ('char_main.txt', 'char_extension.txt', 'char_low_frequency.txt')
+from . import DATA_DIR
+from .syllable import split_syllable
+from .utils import load_dict as _load_dict
+
+_ACCENT_DIR = os.path.join(DATA_DIR, 'accent_convert')
 
 BASE = 'tc'   # 中转用的基准口音：府城
 
 
-def _load_dict(path):
-    """读取 ``键#值`` 格式的词典，跳过空行和 % 注释。"""
-    result = {}
-    with open(path, 'r', encoding='utf-8') as fr:
-        for line in fr:
-            line = line.strip()
-            if not line or line.startswith('%') or '#' not in line:
-                continue
-            key, value = line.split('#', 1)
-            result[key] = value
-    return result
-
-
 class AccentConverter:
-    """口音互转。第一次使用时才加载词典和映射表。"""
+    """口音互转。第一次使用时才加载词典和映射表。
 
-    def __init__(self):
+    lexicon: 共用的 LexiconStore（用于按字还原府城音），不传时自己建一个。
+    """
+
+    def __init__(self, lexicon=None):
+        if lexicon is None:
+            from .lexicon import LexiconStore
+            lexicon = LexiconStore()
+        self._lexicon = lexicon
         self._names = {BASE: '府城'}
-        self._forward = {}          # 口音 -> {'字_府城音节': [目标音节, ...]}
+        self._forward = {}          # 口音 -> 字级特例 {'字_府城音节': [目标音节, ...]}
+        self._rules = {}            # 口音 -> (总体规则 {韵母: 韵母}, 条件规则 [(声母集, 声调集, {韵母: 韵母})])
         self._reverse = {}          # 口音 -> {(字, 目标音节): {府城音节, ...}}
         self._syllable_rev = {}     # 口音 -> {目标音节: Counter({府城音节: 字数})}
-        self._char_prons = None     # 字 -> [府城音节, ...]
         self._word_rules = {}       # 口音 -> {词: [(府城读音列表, 目标读音候选列表), ...]}
         self._max_word_len = {}
         self._load_registry()
@@ -57,7 +58,20 @@ class AccentConverter:
         self._paths = {}
         for code, item in config.items():
             self._names[code] = item['name']
-            self._paths[code] = item['path']
+            self._paths[code] = item.get('path')
+            self._rules[code] = self._parse_rules(code, item.get('rules') or {})
+
+    @staticmethod
+    def _parse_rules(code, rules):
+        finals = {str(k): str(v) for k, v in (rules.get('finals') or {}).items()}
+        conditional = []
+        for item in rules.get('conditional') or []:
+            if not item.get('initials') or not item.get('finals'):
+                raise ValueError('accent.yaml {}: 条件规则必须同时写 initials 和 finals: {}'.format(code, item))
+            tones = {str(t) for t in item.get('tones') or []}
+            conditional.append(({str(i) for i in item['initials']}, tones,
+                                {str(k): str(v) for k, v in item['finals'].items()}))
+        return finals, conditional
 
     def accents(self):
         """返回 {口音代码: 口音名}，含府城。"""
@@ -67,20 +81,15 @@ class AccentConverter:
         if accent not in self._names:
             raise ValueError("未知口音: {}，可选: {}".format(accent, ', '.join(self._names)))
 
+    def rules(self, accent):
+        """该口音的规则：(总体规则 {府城韵母: 目标韵母}, 条件规则 [(声母集, 声调集, {府城韵母: 目标韵母})])。"""
+        self._check(accent)
+        finals, conditional = self._rules.get(accent, ({}, []))
+        return dict(finals), list(conditional)
+
     def _vocab(self):
-        if self._char_prons is None:
-            chars = collections.OrderedDict()
-            for filename in _VOCAB_FILES:
-                for ch, value in _load_dict(os.path.join(_VOCAB_DIR, filename)).items():
-                    if len(ch) != 1:
-                        continue
-                    chars.setdefault(ch, [])
-                    for py in value.split('|'):
-                        py = py.replace('*', '')
-                        if py not in chars[ch]:
-                            chars[ch].append(py)
-            self._char_prons = chars
-        return self._char_prons
+        """字 -> [府城音节, ...]（三个字表合并去重）。"""
+        return self._lexicon.char_pronunciations()
 
     def _load_tables(self, accent):
         """读取口音表，拆成字级映射和词级映射。
@@ -90,7 +99,9 @@ class AccentConverter:
         如 ``家己_ga1 gi7#ga1 di7|li7``。只有整个词、且读音对得上时才生效。
         """
         chars, words = {}, collections.defaultdict(list)
-        for key, value in _load_dict(os.path.join(_ACCENT_DIR, self._paths[accent])).items():
+        path = self._paths.get(accent)
+        entries = _load_dict(os.path.join(_ACCENT_DIR, path)) if path else {}
+        for key, value in entries.items():
             key, value = key.replace('*', ''), value.replace('*', '')
             head, _, tc = key.partition('_')
             if len(head) == 1 and ' ' not in tc:
@@ -155,13 +166,14 @@ class AccentConverter:
         返回同样结构的列表（每项去重、保持顺序）。没有映射的读音原样保留。
         """
         self._check(accent)
-        table = self._forward_table(accent) if accent != BASE else {}
         out = []
         for ch, prons in zip(word, syllables):
             merged = []
             for py in prons:
-                # 表里没有就原样保留（含 * 标记）
-                for target in table.get('{}_{}'.format(ch, py.replace('*', ''))) or [py]:
+                plain = py.replace('*', '')
+                targets = self._to_accent(ch, plain, accent)
+                # 读音不变时原样保留（含 * 标记）
+                for target in [py] if targets == [plain] else targets:
                     if target not in merged:
                         merged.append(target)
             out.append(merged)
@@ -206,10 +218,28 @@ class AccentConverter:
         return out
 
     def _to_accent(self, ch, tc_syllable, accent):
-        """府城 (字, 音节) -> 目标口音的音节列表。表里没有就和府城相同。"""
+        """府城 (字, 音节) -> 目标口音的音节列表：字级特例 > 规则 > 与府城相同。"""
         if accent == BASE:
             return [tc_syllable]
-        return self._forward_table(accent).get('{}_{}'.format(ch, tc_syllable)) or [tc_syllable]
+        return (self._forward_table(accent).get('{}_{}'.format(ch, tc_syllable))
+                or [self.apply_rules(tc_syllable, accent)])
+
+    def apply_rules(self, tc_syllable, accent):
+        """只按规则（条件规则 > 总体规则）把府城音节转到目标口音，不看特例表。没有命中就原样返回。"""
+        self._check(accent)
+        if accent == BASE:
+            return tc_syllable
+        parts = split_syllable(tc_syllable)
+        if parts is None:
+            return tc_syllable
+        initial, final, tone, _ = parts
+        finals, conditional = self._rules.get(accent, ({}, []))
+        for initials, tones, mapping in conditional:
+            if initial in initials and (not tones or tone in tones) and final in mapping:
+                return initial + mapping[final] + tone
+        if final in finals:
+            return initial + finals[final] + tone
+        return tc_syllable
 
     def _reverse_table(self, accent):
         """(字, 该口音音节) -> 府城音节集合"""

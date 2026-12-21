@@ -1,51 +1,29 @@
-from . import utils
-from . import romanization
-from .accent import AccentConverter
-import jieba
+"""PyPengIm：潮州话文本处理的门面类。
+
+注音流程（每一步都是独立的组件，可单独使用）：
+
+    文本规范化 TextNormalizer  ->  分词 Segmenter  ->  读音预测 Predictor（规则 / 模型 / 多音字）
+    ->  口音转换 AccentConverter  ->  鼻化韵写法  ->  G2PResult（拼音方案、IPA 等输出）
+
+词典由 LexiconStore 统一管理，注音、口音转换、拼音反查共用一份。
+"""
 import types
-import yaml
-import os
 
-from . import DATA_DIR
+from . import romanization, utils, validity
+from .accent import BASE, AccentConverter
+from .lexicon import LexiconStore, split_readings
+from .lookup import PinyinLookup
+from .normalizer import TextNormalizer
+from .predictor import HeteronymPredictor, ModelPredictor, RulePredictor
+from .result import G2PResult, WordToken
+from .segmenter import Segmenter
+from .syllable import denasalize, nasalize
 
 
-def _data(*parts):
-    """包内数据文件的绝对路径，与当前工作目录无关。"""
-    return os.path.join(DATA_DIR, *parts)
+class PyPengIm:
+    MODES = ('rule', 'model')
 
-
-with open(_data('word_dict', 'jieba_userdict.txt'), 'rb') as _fr:
-    jieba.load_userdict(_fr)
-
-class pyPengIm():
-    def __init__(self, history=False) -> None:
-        self._dict_paths = {
-            "char_main": _data('char_dict', 'char_main.txt'),
-            "char_extension": _data('char_dict', 'char_extension.txt'),
-            "word_common": _data('word_dict', 'word_common.txt'),
-            "word_teochew": _data('word_dict', 'word_teochew.txt'),
-            "mandarin_to_teochew": _data('word_dict', 'mandarin_to_teochew.txt'),
-            "word_surname": _data('word_dict', 'word_surname.txt'),
-            "word_person_real": _data('word_dict', 'word_Chinese_names.txt'),
-            "word_person_synthetic": _data('word_dict', 'word_Chinese_names_fake.txt'),
-            "syllable_to_ipa": _data('phonology', 'syllable_to_ipa.txt'),
-            # "syllable_to_phone": _data('phonology', 'syllable_to_phone.txt'),
-            "char_low_frequency": _data('char_dict', 'char_low_frequency.txt')
-        }
-
-        self.accent_dict = self._load_accent()
-        self._accent_converter = AccentConverter()
-
-        self._loaded_dicts = {}
-        
-        # 是否启用中国历史词典，以支持古代年号、政权、官职、人名、民族等
-        if history:
-            self.word_common.update(utils.load_dict(_data('word_dict', 'word_history.txt')))
-            self.word_common.update(utils.load_dict(_data('word_dict', 'word_reign_title.txt')))
-
-        jieba.cut('')# 预热
-
-    # 旧属性名 -> 新属性名，兼容外部代码
+    # 旧属性名 -> 词典名，兼容外部代码（如 tool.vocab、tool.word_dict）
     _LEGACY_NAMES = {
         'vocab': 'char_main',
         'vocab_extension': 'char_extension',
@@ -57,56 +35,193 @@ class pyPengIm():
         'IPA_dict': 'syllable_to_ipa',
     }
 
-    def __getattr__(self, name):
-        name = self._LEGACY_NAMES.get(name, name)
-        if name in self._dict_paths:
-            if name not in self._loaded_dicts:
-                self._loaded_dicts[name] = utils.load_dict(self._dict_paths[name])
-            return self._loaded_dicts[name]
+    def __init__(self, history=False, mode='rule', model_dir=None, auto_download=True, nasal=True, normalize=True):
+        """
+        history: 是否启用中国历史词典（古代年号、政权、官职、人名、民族等）。
+        mode: 'rule'（默认，词典 + jieba 分词消歧）或 'model'（g2pW 模型消歧，见 pypengim.g2pw）。
+        model_dir: 模型目录，默认 ~/.cache/pypengim/teochew_g2pW_onnx（环境变量 PYPENGIM_MODEL_DIR 可改）。
+        auto_download: 模型不存在时自动下载（huggingface.co 连不上时改用 hf-mirror.com）。
+        nasal: 输出风格。True（默认）为鼻化韵写法，m / n / ng 声母后的元音带鼻化标记（ni5 写作 nin5）；
+               False 为不带鼻化韵的写法（ni5）。两种写法一一对应，可用 pypengim.syllable.nasalize / denasalize 互转。
+        normalize: 注音前是否做文本规范化（数字、日期、百分数、单位等读成汉字，基于 wetext）。
+        """
+        self._check_mode(mode)
+        self.mode = mode
+        self.nasal = nasal
+        self.normalize = normalize
 
+        self.lexicon = LexiconStore(history=history)
+        self.segmenter = Segmenter(self.lexicon)
+        self.normalizer = TextNormalizer.default()
+        self._accent_converter = AccentConverter(self.lexicon)
+        self.predictors = {
+            'rule': RulePredictor(self.lexicon),
+            'model': ModelPredictor(self.lexicon, model_dir, auto_download),
+        }
+        self._heteronym = HeteronymPredictor(self.lexicon)
+        self._lookup = None
+        if mode == 'model':
+            self.load_model()
+
+    def __getattr__(self, name):
+        lexicon = self.__dict__.get('lexicon')
+        name = self._LEGACY_NAMES.get(name, name)
+        if lexicon is not None and name in lexicon:
+            return lexicon[name]
         raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'")
 
-    def _load_accent(self, accent_config_path=None):
-        accent_config_path = accent_config_path or _data('accent_convert', 'accent.yaml')
-        with open(accent_config_path, 'r', encoding='utf-8') as file:
-            accent_config = yaml.safe_load(file)
-            accent_dict = {}
-            for k,v in accent_config.items():
-                accent_dict[k] = (
-                        utils.load_dict(_data('accent_convert', v['path'])),
-                        v['name']
-                    )
+    def _check_mode(self, mode):
+        if mode not in self.MODES:
+            raise ValueError("未知模式: {}，可选: {}".format(mode, ', '.join(self.MODES)))
 
-        return accent_dict
-    
-    def pinyin(self, text, heteronym=False, accent='', auto_split=True, scheme='pengim'):
-        """汉字转拼音。
+    @staticmethod
+    def _check_scheme(*schemes):
+        for name in schemes:
+            if name not in romanization.SCHEMES:
+                raise ValueError("未知拼音方案: {}，可选: {}".format(name, ', '.join(romanization.SCHEMES)))
+
+    def load_model(self):
+        """加载（必要时先下载）g2pW 模型，返回 pypengim.g2pw.TeochewG2PW 实例。"""
+        return self.predictors['model'].model
+
+    # ---------------------------------------------------------------- 注音
+    def convert(self, text, heteronym=False, accent='', auto_split=True, mode=None, nasal=None, normalize=None):
+        """汉字转拼音，返回 G2PResult。参数同 pinyin()（没有 scheme，输出格式由 G2PResult 的方法决定）。"""
+        mode = mode or self.mode
+        self._check_mode(mode)
+        if self.normalize if normalize is None else normalize:
+            text = self.normalizer.normalize(text)
+        text = text.upper()
+
+        if heteronym:
+            tokens = self._heteronym.predict_text(text)
+        else:
+            words = self.segmenter.words(text) if auto_split else text.split(' ')
+            tokens = self.predictors[mode].predict(words)
+
+        if accent and accent != BASE and accent in self._accent_converter.accents():
+            tokens = [self._convert_token_accent(t, accent) for t in tokens]
+
+        style = nasalize if (self.nasal if nasal is None else nasal) else denasalize
+        tokens = [t.map_readings(style) for t in tokens]
+        surnames = [t.map_readings(style) for t in self._find_surnames(text)]
+        return G2PResult(tokens, surnames)
+
+    def pinyin(self, text, heteronym=False, accent='', auto_split=True, scheme='pengim', mode=None, nasal=None,
+               normalize=None):
+        """汉字转拼音，返回 {'result', 'pinyin_seq', 'surname_notice'}。
 
         scheme: 输出的拼音方案，默认 'pengim'（潮拼）。可选值见 romanization.available_schemes()。
                 'result' 字段始终保持潮拼，只有 'pinyin_seq' 会按 scheme 转换。
+        mode: 'rule' / 'model'，不写时用实例的默认模式。模型模式下分词只用来组织输出和词级口音转换，
+              读音由模型按整句上下文给出（府城音）；heteronym=True 时两种模式一样，列出所有读音。
+        nasal: True 鼻化韵写法（nin5）/ False 不带鼻化韵（ni5），不写时用实例的默认值。'result' 与 'pinyin_seq' 都会按此输出。
+        normalize: 是否先做文本规范化（如 2026年 -> 二零二六年），不写时用实例的默认值。
         """
-        if scheme not in romanization.SCHEMES:
-            raise ValueError("未知拼音方案: {}，可选: {}".format(scheme, ', '.join(romanization.SCHEMES)))
-        text = text.upper()
-        if heteronym:
-            pinyin_list = self._pinyin_heteronym(text)
-        else:
-            if auto_split:
-                pinyin_list = self.pinyin_optimize(utils.preprocess_generator(self.sentence_cut(text)))
+        self._check_scheme(scheme)
+        return self.convert(text, heteronym=heteronym, accent=accent, auto_split=auto_split, mode=mode,
+                            nasal=nasal, normalize=normalize).to_dict(scheme)
+
+    def cut(self, text):
+        """注音用的分词结果（列表）。字典里没有的字符单独成词，# 并回前一个词。"""
+        return self.segmenter.words(text)
+
+    def sentence_cut(self, text):
+        return self.segmenter.cut(text)
+
+    def pinyin_optimize(self, word_list):
+        """规则模式读音（旧接口，返回列表格式）。"""
+        return [t.to_list() for t in self.predictors['rule'].predict(word_list)]
+
+    def pinyin_model(self, word_list):
+        """模型模式读音（旧接口，返回列表格式）。"""
+        return [t.to_list() for t in self.predictors['model'].predict(word_list)]
+
+    def _find_surnames(self, text):
+        """找出文本里的姓氏及其读音。复姓优先（最长匹配），如「诸葛亮」只报「诸葛」。"""
+        surnames = self.lexicon['word_surname']
+        max_len = max((len(k) for k in surnames), default=1)
+        result, i = [], 0
+        while i < len(text):
+            for length in range(min(max_len, len(text) - i), 0, -1):
+                word = text[i:i + length]
+                if word in surnames:
+                    result.append(WordToken(word, [split_readings(s) for s in surnames[word].split(' ')]))
+                    i += length
+                    break
             else:
-                pinyin_list = self.pinyin_optimize(text.split(' '))
+                i += 1
+        return result
 
-        if accent in self.accent_dict:
-            pinyin_list = self.convert_accent(pinyin_list, accent)
+    # ---------------------------------------------------------------- 口音
+    def accent_converter(self):
+        """返回口音互转器，可直接调用 convert_char / convert_syllable / candidates 等。"""
+        return self._accent_converter
 
-        surname_list = self._surname_notice(text)
+    def _convert_token_accent(self, token, accent):
+        if not token.aligned():           # 字数与读音数对不上（如词典数据有误），原样保留
+            return token
+        return WordToken(token.word, self._accent_converter.convert_from_base(token.word, token.readings, accent))
 
-        return {
-            'result': pinyin_list,
-            'pinyin_seq': self.to_scheme(self._to_pinyin_sequence(pinyin_list), scheme),
-            'surname_notice': surname_list
-        }
+    def convert_accent(self, pinyin_list, accent):
+        """府城音 -> 目标口音（列表格式）。每个分词结果内先匹配词级特例（如揭阳「家己」），其余按字转换。"""
+        return [self._convert_token_accent(WordToken.from_list(item), accent).to_list() for item in pinyin_list]
 
+    def convert_accent_between(self, word, pinyin_seq, from_accent, to_accent, nasal=None):
+        """口音互转：把 from_accent 口音下 word 的读音，转成 to_accent 口音。
+
+        word 是汉字串；pinyin_seq 是与汉字一一对应的潮拼序列（空格分隔，多音字候选用 | 分隔），
+        可以是任意口音的读音，只要和 from_accent 一致。返回同样格式的字符串。
+        口音代码见 accent_converter().accents()：tc 府城、hs 现代府城、bh 枫凤、ky 揭阳、st 汕头、th 澄海、gz_c / gz_g 金石、ap 庵埠。
+        已知汉字时能精确还原（词典里 99.9% 的 (字,音) 可唯一还原）；word 与读音数量对不上时抛 ValueError。
+        输入可以是鼻化韵或不带鼻化韵的写法；输出按 nasal（不写时用实例默认值）。
+        """
+        syllables = [[nasalize(py) for py in token.split('|')] for token in pinyin_seq.split(' ')]
+        if len(word) != len(syllables):
+            raise ValueError("汉字数 {} 与读音数 {} 不一致".format(len(word), len(syllables)))
+        converted = self._accent_converter.convert_word(word, syllables, from_accent, to_accent)
+        style = nasalize if (self.nasal if nasal is None else nasal) else denasalize
+        return ' '.join('|'.join(style(py) for py in item) if item else syl
+                        for item, syl in zip(converted, pinyin_seq.split(' ')))
+
+    def single_query(self, single_char):
+        """查询单个字在各地口音下的全部读音：{口音名: [字, [读音...]]}。"""
+        if len(single_char) != 1 or not self.lexicon.is_known_char(single_char):
+            return None
+        token = self._heteronym.predict_text(single_char)[0]
+        result = {}
+        for code, name in self._accent_converter.accents().items():
+            result[name] = token.to_list() if code == BASE else self._convert_token_accent(token, code).to_list()
+        return result
+
+    # ---------------------------------------------------------------- 拼音合法性
+    @staticmethod
+    def is_valid_syllable(text):
+        """是否为合法的潮拼音节（声母 + 韵母 + 声调 0–8，入声只能用 4、8 调）。规则见 pypengim.validity。"""
+        return validity.is_valid(text)
+
+    @staticmethod
+    def check_syllable(text):
+        """检查音节，返回 (是否合法, 原因)；合法时原因为 None。"""
+        return validity.check(text)
+
+    # ---------------------------------------------------------------- 拼音反查
+    def pinyin_lookup(self):
+        """返回拼音反查器 PinyinLookup（第一次使用时建索引）。"""
+        if self._lookup is None:
+            self._lookup = PinyinLookup(self.lexicon, self._accent_converter, nasal=self.nasal)
+        return self._lookup
+
+    def lookup(self, text, limit=50, fuzzy_coda=True, accent_fuzzy=True):
+        """拼音反查（类似输入法）：输入潮拼，返回候选字词。
+
+        声调可省；ee 表示 ê；鼻化韵两种写法都认；按 accent.yaml 做口音模糊（如揭阳 gêng 能查到府城 ging 的字）；
+        -m/-ng、-b/-g 韵尾模糊（fuzzy_coda）。可以不加空格连续输入，如 'suantao' -> 汕头。
+        返回 {'segments': 切分, 'words': [Candidate], 'chars': [(音节, [Candidate])]}，详见 pypengim.lookup。
+        """
+        return self.pinyin_lookup().search(text, limit=limit, fuzzy_coda=fuzzy_coda, accent_fuzzy=accent_fuzzy)
+
+    # ---------------------------------------------------------------- 输出格式
     def to_scheme(self, pinyin_seq, scheme='pengim', from_scheme='pengim'):
         """拼音方案互转：把 from_scheme 写的拼音序列（空格分隔，多音字用 | 分隔）转成 scheme。
 
@@ -115,201 +230,36 @@ class pyPengIm():
         pujn(白话字，数字声调)、pujs(白话字，上标声调)、ggn(家己人)、ggns(家己人，上标声调)、chen(陈恩泉)。
         反向解析时，无法识别的音节原样保留。
         """
-        for name in (scheme, from_scheme):
-            if name not in romanization.SCHEMES:
-                raise ValueError("未知拼音方案: {}，可选: {}".format(name, ', '.join(romanization.SCHEMES)))
+        self._check_scheme(scheme, from_scheme)
         return romanization.convert_between(pinyin_seq, from_scheme, scheme)
 
-    def convert_accent_between(self, word, pinyin_seq, from_accent, to_accent):
-        """口音互转：把 from_accent 口音下 word 的读音，转成 to_accent 口音。
-
-        word 是汉字串；pinyin_seq 是与汉字一一对应的潮拼序列（空格分隔，多音字候选用 | 分隔），
-        可以是任意口音的读音，只要和 from_accent 一致。返回同样格式的字符串。
-        口音代码见 accent_converter().accents()：tc 府城、ky 揭阳、st 汕头、th 澄海、gz_c / gz_g 金石、ap 庵埠。
-        已知汉字时能精确还原（词典里 99.9% 的 (字,音) 可唯一还原）；word 与读音数量对不上时抛 ValueError。
-        """
-        syllables = [token.split('|') for token in pinyin_seq.split(' ')]
-        if len(word) != len(syllables):
-            raise ValueError("汉字数 {} 与读音数 {} 不一致".format(len(word), len(syllables)))
-        converted = self._accent_converter.convert_word(word, syllables, from_accent, to_accent)
-        return ' '.join('|'.join(item) if item else syl for item, syl in zip(converted, pinyin_seq.split(' ')))
-
-    def accent_converter(self):
-        """返回口音互转器，可直接调用 convert_char / convert_syllable / candidates 等。"""
-        return self._accent_converter
-
-    def sentence_cut(self, text):
-        new_text_list = []
-        for ch in text:
-            if ch not in self.char_main and ch not in self.char_extension:
-                new_text_list.append(' {} '.format(ch))
-            else:
-                new_text_list.append(ch)
-        
-        return jieba.cut("".join(new_text_list))
-
-
-    def _to_pinyin_sequence(self, pinyin_list):
-        result = []
-        for item in pinyin_list:
-            for pinyin in item[1:]:
-                if pinyin != ['None']:
-                    result.append('|'.join([py.replace('*', '') for py in pinyin]))
-                else:
-                    result.append(item[0]) ## 非法字符，原样输出
-
-        return ' '.join(result)
-
-    def _surname_notice(self, text):
-        """找出文本里的姓氏及其读音。复姓优先（最长匹配），如「诸葛亮」只报「诸葛」。
-
-        返回格式与 pinyin() 的 result 一致：[姓氏, [第1字读音...], [第2字读音...]]。
-        """
-        surnames = self.word_surname
-        max_len = max((len(k) for k in surnames), default=1)
-        result = []
-        i = 0
-        while i < len(text):
-            for length in range(min(max_len, len(text) - i), 0, -1):
-                word = text[i:i + length]
-                if word in surnames:
-                    result.append([word] + [self._to_pinyin_list(s) for s in surnames[word].split(' ')])
-                    i += length
-                    break
-            else:
-                i += 1
-        return result
-
-    def _pinyin_heteronym(self, text):
-        result = []
-        text = text.replace('#', '')
-        for zh_char in text:
-            item = []
-            if zh_char in self.char_main.keys():
-                item.extend(self._to_pinyin_list(self.char_main[zh_char]))
-            if zh_char in self.char_extension.keys():
-                item.extend(self._to_pinyin_list(self.char_extension[zh_char]))
-            if zh_char in self.char_low_frequency.keys():
-                item.extend(self._to_pinyin_list(self.char_low_frequency[zh_char]))
-            result.append([zh_char, item])
-
-        return result
-
-    def _to_pinyin_list(self, pinyin_item):
-        return pinyin_item.split('|') if '|' in pinyin_item else [pinyin_item]
-
-    def _word_to_pinyin(self, item_word):
-        if ' ' in item_word:
-            return [self._to_pinyin_list(pinyin) for pinyin in item_word.split(' ')]
-        return [[item_word]]
-
-    def pinyin_optimize(self, word_list):
-        result = []
-        for word in word_list:
-            if not word.strip():
-                continue
-
-            word_translate_flag = word.endswith('#')
-            word = word.rstrip('#')
-            word_found_flag = False
-
-            item = [word]
-            if word in self.word_teochew.keys():
-                item.extend(self._word_to_pinyin(self.word_teochew[word]))
-                word_found_flag = True
-
-            if not word_translate_flag and word in self.word_common:
-                item = [word]
-                item.extend(self._word_to_pinyin(self.word_common[word]))  # 在非翻译模式下，清空之前的拼音，仅保留 word_common 结果，也就是只保存普通话语义
-                word_found_flag = True
-
-            elif not word_translate_flag or not word_found_flag:
-                if word in self.word_common:
-                    item.extend(self._word_to_pinyin(self.word_common[word]))
-                    word_found_flag = True
-
-            # 人名词典（真实 + 合成），懒加载；只在前面的词典都没命中时查
-            if not word_found_flag:
-                for person_dict in (self.word_person_real, self.word_person_synthetic):
-                    if word in person_dict:
-                        item.extend(self._word_to_pinyin(person_dict[word]))
-                        word_found_flag = True
-                        break
-
-
-            if not word_found_flag:
-                for zh_char in word:
-                    if zh_char in self.char_main.keys():
-                        item.append(self._to_pinyin_list(self.char_main[zh_char]))
-                    elif zh_char in self.char_extension.keys():
-                        item.append(self._to_pinyin_list(self.char_extension[zh_char]))
-                    else:
-                        item.append(self._to_pinyin_list('None'))
-
-            result.append(item)
-        return result
-
-    def convert_accent(self, pinyin_list, accent):
-        """府城音 -> 目标口音。每个分词结果内先匹配词级映射（如揭阳「家己」），其余按字转换。"""
-        result = []
-        for one_pair in pinyin_list:
-            word, pinyins = one_pair[0], list(one_pair[1:])
-            if len(word) != len(pinyins):      # 字数与读音数对不上（如词典数据有误），原样保留
-                result.append([word] + pinyins)
-                continue
-            converted = self._accent_converter.convert_from_base(word, pinyins, accent)
-            result.append([word] + converted)
-        return result
-
     def to_IPA(self, pinyin_seq, blank=True):
-        if blank:
-            split_char = ' '
-        else:
-            split_char = ''
+        """潮拼序列 -> 国际音标列表，每项的声母、韵母、声调用空格分隔（blank=False 时不分隔）。"""
+        sep = ' ' if blank else ''
+        ipa = self.lexicon['syllable_to_ipa']
 
-        result = []
-        for pinyin in pinyin_seq.split(' '):
-            if '|' in pinyin:
-                ipa_item = []
-                for py in pinyin.split('|'):
-                    ph_list = utils.pinyin_to_phoneme_list(py)
-                    ipa_item.append(split_char.join([self.syllable_to_ipa[ph] if ph in self.syllable_to_ipa else ph for ph in ph_list]))
-                result.append("|".join(ipa_item))
-            else:
-                ph_list = utils.pinyin_to_phoneme_list(pinyin)
-                result.append(split_char.join(self.syllable_to_ipa[ph] if ph in self.syllable_to_ipa else ph for ph in ph_list))
-
-        return result
+        def one(py):
+            return sep.join(ipa.get(ph, ph) for ph in utils.pinyin_to_phoneme_list(py))
+        return ['|'.join(one(py) for py in token.split('|')) for token in pinyin_seq.split(' ')]
 
     def to_phoneme(self, pinyin_seq):
-        return ['|'.join([utils.pinyin_to_phoneme(py) for py in pinyin.split('|')]) if '|' in pinyin else utils.pinyin_to_phoneme(pinyin) for pinyin in pinyin_seq.split(' ')]
+        """潮拼序列 -> 音素列表（"声母 韵母声调"），便于 MFA 等工具训练。"""
+        return ['|'.join(utils.pinyin_to_phoneme(py) for py in token.split('|')) for token in pinyin_seq.split(' ')]
 
+    # ---------------------------------------------------------------- 口语
     def to_oral(self, text, auto_split=True):
-        if isinstance(text, list) or isinstance(text, types.GeneratorType):
+        """把普通话词汇换成更地道的潮汕话词汇，换过的词后面加 #。"""
+        if isinstance(text, (list, types.GeneratorType)):
             word_list = text
         elif isinstance(text, str):
-            word_list = jieba.cut(text) if auto_split else text.split(' ')
+            word_list = self.segmenter.plain_cut(text) if auto_split else text.split(' ')
         else:
             return None
-
-        return ' '.join([self.mandarin_to_teochew.get(word, word) + '#' if word in self.mandarin_to_teochew else word for word in word_list])
+        mapping = self.lexicon['mandarin_to_teochew']
+        return ' '.join(mapping[word] + '#' if word in mapping else word for word in word_list)
 
     def add_word_mapping(self, user_mapping: dict):
-        self.mandarin_to_teochew.update(user_mapping)
+        self.lexicon['mandarin_to_teochew'].update(user_mapping)
 
-    # 查询单个字在不同地区的口音
-    def single_query(self, single_char):
-        if single_char not in self.char_main and single_char not in self.char_extension:
-            return None
 
-        if len(single_char) > 1:
-            return None
-
-        result_dict = {}
-        pinyin_list = self._pinyin_heteronym(single_char)
-        result_dict['府城'] = pinyin_list[0]
-
-        for k,v in self.accent_dict.items():
-            result_dict[v[1]] = self.convert_accent(pinyin_list, accent=k)[0]
-
-        return result_dict
+pyPengIm = PyPengIm      # 旧类名

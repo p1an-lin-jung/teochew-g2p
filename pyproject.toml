@@ -9,7 +9,14 @@ description = "潮州话（潮汕话）文本处理工具：汉字转潮拼、�
 readme = "readme.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.8"
-dependencies = ["jieba", "cn2an", "pyyaml"]
+dependencies = [
+    "jieba",
+    "pyyaml",
+    "wetext>=0.2.1",
+]
+
+[project.optional-dependencies]
+model = ["onnxruntime", "numpy"]   # 模型模式（g2pW）
 
 [tool.setuptools]
 packages = ["pypengim"]

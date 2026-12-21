@@ -24,7 +24,7 @@ import os
 import re
 import unicodedata
 
-from .syllable import INITIALS, NASALS
+from .syllable import split_syllable  # noqa: F401  (romanization.split_syllable 仍可用)
 
 _ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'romanization')
 
@@ -81,22 +81,6 @@ def _load_table(filename):
 def available_schemes():
     """返回 {方案名: 展示名}，用于 GUI 下拉框"""
     return {k: v[2] for k, v in SCHEMES.items()}
-
-
-def split_syllable(pinyin):
-    """把潮拼音节拆成 (声母, 韵母, 声调, 是否纯鼻音)。
-
-    合法输入形如 ``zui2``、``ng5``；不合法（如非汉字字符、英文原词）返回 None。
-    """
-    if len(pinyin) < 2 or pinyin[-1] not in '12345678':
-        return None
-    tone, body = pinyin[-1], pinyin[:-1]
-    if body in NASALS:
-        return '', body, tone, True
-    if body[0] not in INITIALS:
-        return '', body, tone, False
-    k = 2 if body[:2] in ('bh', 'gh', 'ng') else 1
-    return body[:k], body[k:], tone, False
 
 
 def _add_tone_mark(toneless, tone, marks):
