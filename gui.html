@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>潮州话文本处理工具</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #222; background: #f5f5f3; }
+  main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 40px; }
+  .layout { display: flex; gap: 20px; align-items: flex-start; }
+  .layout .left { flex: 1 1 0; min-width: 0; }
+  .layout aside { flex: 0 0 360px; min-width: 0; background: #fbfbf9; border: 1px solid #ddd; border-radius: 5px; padding: 4px 12px 10px; }
+  .layout aside h2 { margin-top: 12px; }
+  @media (max-width: 900px) { .layout { flex-direction: column; } .layout aside { position: static; flex: none; width: 100%; } }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #ddd; }
+  .step { margin: 0 0 12px; }
+  .step-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+  .step-no { display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background: #e2e2de; color: #555; font-size: 12px; }
+  .step-title { font-weight: 600; }
+  .step-note { color: #777; font-size: 12px; }
+  .hint { color: #666; margin: 0 0 8px; font-size: 13px; }
+  textarea, input[type=text], select { font: inherit; border: 1px solid #c8c8c4; border-radius: 4px; background: #fff; padding: 5px 7px; color: #222; }
+  textarea { width: 100%; display: block; resize: vertical; }
+  select { padding: 4px 6px; }
+  button { font: inherit; border: 1px solid #b5b5b0; border-radius: 4px; background: #fafaf8; padding: 4px 10px; cursor: pointer; color: #222; }
+  button:hover { background: #ecece8; }
+  button:active { background: #e0e0dc; }
+  button.primary { border-color: #8a9aad; background: #eef2f6; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+  .row label { color: #555; font-size: 13px; }
+  .examples { font-size: 13px; margin: 6px 0 4px; }
+  .examples a { color: #2c5d8f; text-decoration: none; margin-right: 12px; cursor: pointer; }
+  .examples a:hover { text-decoration: underline; }
+  .out { background: #fff; border: 1px solid #c8c8c4; border-radius: 4px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; min-height: 38px; }
+  .out:empty::before { content: "（结果）"; color: #bbb; }
+  .arrow { color: #bbb; text-align: center; font-size: 12px; margin: -6px 0 6px; }
+  .field { flex: 1 1 180px; }
+  .busy { opacity: .55; pointer-events: none; }
+  .lookup-seg { margin: 0 0 6px; font-size: 13px; color: #555; }
+  .lookup-line { margin: 5px 0; }
+  .lookup-line b { font-weight: 600; }
+  .cand { display: inline-block; margin-right: 10px; white-space: nowrap; }
+  .cand small { color: #888; margin-left: 2px; font-size: 12px; }
+  .error { color: #a33; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chars { background: #fff; border: 1px solid #c8c8c4; border-radius: 4px; padding: 6px 8px 8px; max-height: 480px; overflow: auto; }
+  .chars .sub { font-size: 12px; color: #777; margin: 8px 0 3px; }
+  .cell { display: inline-flex; margin: 0 4px 4px 0; border: 1px solid #d8d8d4; border-radius: 3px; background: #fafaf8; font-size: 13px; overflow: hidden; }
+  .cell span { padding: 1px 6px; cursor: pointer; }
+  .cell span:hover { background: #e6e6e2; }
+  .cell .ipa { color: #2c5d8f; border-left: 1px solid #e4e4e0; }
+  .cell .note { color: #999; cursor: default; }
+  .cell .note:hover { background: none; }
+  #chars-toast { color: #2c5d8f; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>潮州话文本处理工具</h1>
+
+  <div class="layout">
+  <div class="left">
+
+  <div class="step">
+    <div class="step-head"><span class="step-no">1</span><span class="step-title">输入文本</span>
+      <span class="step-note">数字、日期、单位在下一步自动规范化</span></div>
+    <textarea id="text" rows="2" placeholder="输入汉字，如：我在潮汕食粿条"></textarea>
+    <div class="examples" id="examples"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><span class="step-no">2</span><span class="step-title">文本规范化</span>
+      <button id="btn-normalize">规范化</button>
+      <span class="step-note">可选，不改也可以直接分词</span></div>
+    <textarea id="norm" rows="1" placeholder="规范化结果（空着则用上面的原文）"></textarea>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><span class="step-no">3</span><span class="step-title">分词</span>
+      <button id="btn-segment" class="primary">分词</button>
+      <span class="step-note"># 加在词后表示按潮汕话词义读；可直接修改，或用空格手动分词</span></div>
+    <textarea id="seg" rows="1" placeholder="分词结果"></textarea>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><span class="step-no">4</span><span class="step-title">口语化</span>
+      <button id="btn-oral">转口语</button>
+      <span class="step-note">可选，按当前分词把普通话词换成潮汕话词；留空则直接用分词结果注音</span></div>
+    <textarea id="oral" rows="1" placeholder="口语化结果"></textarea>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><span class="step-no">5</span><span class="step-title">注音</span></div>
+    <div class="row">
+      <label>地区 <select id="location"></select></label>
+      <label>拼音方案 <select id="scheme"></select></label>
+      <label>模式 <select id="mode"></select></label>
+      <label>鼻音后 <select id="nasal"></select></label>
+      <label><input type="checkbox" id="seq_only"> 只输出拼音序列</label>
+    </div>
+    <div class="row">
+      <button id="btn-pinyin" class="primary">拼音转换</button>
+      <button id="btn-ipa">转国际音标</button>
+      <span id="status" style="font-size:12px;color:#888"></span>
+    </div>
+    <div id="pinyin-out" class="out"></div>
+  </div>
+
+  <h2>口音 / 拼音方案互转</h2>
+  <p class="hint">左边填已有的读音（按“源拼音方案”的写法，空格分隔，多音字候选用 | 分隔）。<br>
+    转口音时右边还要填对应的汉字（一个字一个读音）；只转拼音方案时汉字不用填，源口音和目标口音保持一致。</p>
+  <div class="examples" id="conv-examples"></div>
+  <div style="display:grid;grid-template-columns:1.7fr 1fr;gap:8px">
+    <div><div class="hint" style="margin:0 0 2px"><b>读音</b>（必填）</div><input type="text" id="conv-seq" style="width:100%;font-size:15px" placeholder="如 uang1 gê1"></div>
+    <div><div class="hint" style="margin:0 0 2px">汉字（口音互转需要）</div><input type="text" id="conv-han" style="width:100%" placeholder="如 冤家"></div>
+  </div>
+  <div class="row">
+    <label>源口音 <select id="from-accent"></select></label>
+    <label>目标口音 <select id="to-accent"></select></label>
+    <label>源方案 <select id="from-scheme"></select></label>
+    <label>目标方案 <select id="to-scheme"></select></label>
+    <button id="btn-convert">互转</button>
+  </div>
+  <div id="conv-out" class="out"></div>
+
+  </div>
+
+  <aside>
+  <h2>拼音反查</h2>
+  <p class="hint">输入潮拼查字词：声调可省，写了就只查该声调；ee 表示 ê（如 dieeziu = diê ziu）；可连写不加空格；nin / ni 两种写法都认；按各地口音规则和常见韵尾混淆模糊匹配。</p>
+  <div class="row">
+    <input type="text" id="lookup-text" class="field" placeholder="如 suantao、dieeziu、gêg ion5">
+    <label><input type="checkbox" id="lookup-coda" checked> 韵尾模糊</label>
+    <label><input type="checkbox" id="lookup-accent" checked> 口音模糊</label>
+    <button id="btn-lookup">反查</button>
+  </div>
+  <div id="lookup-out" class="out"></div>
+
+  <h2>单字查询</h2>
+  <div class="row">
+    <input type="text" id="single-text" class="field" placeholder="输入一个字">
+    <button id="btn-single">查询各口音读音</button>
+  </div>
+  <div id="single-out" class="out"></div>
+
+  <h2>字符表</h2>
+  <p class="hint">左边潮拼，右边（蓝色）国际音标，点哪个复制哪个。搜索按开头匹配潮拼或音标。</p>
+  <div class="row">
+    <label>类型 <select id="chars-kind"><option>全部</option><option>声母</option><option>韵母</option><option>纯鼻音</option><option>声调</option><option>IPA 单字符</option></select></label>
+    <label>韵母分类 <select id="chars-group"><option>全部</option></select></label>
+    <input type="text" id="chars-q" placeholder="搜索，如 i、ng、˥" class="field">
+    <label><input type="checkbox" id="chars-contains"> 包含即可</label>
+    <span id="chars-count" class="step-note"></span>
+    <span id="chars-toast"></span>
+  </div>
+  <div id="chars" class="chars"></div>
+  </aside>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = async data => {
+  const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  return r.json();
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const EXAMPLES = [
+  '我在潮汕食粿条，爱食工夫茶。',
+  '2026年12月20日，价格是12.5元',
+  '生理# 倚赖# 家己人',
+  '方耀 翁万达',
+  '你 欲# 去 底块# 𨑨迌#'
+];
+
+function fillSelect(el, values, value) {
+  el.innerHTML = '';
+  for (const v of values) {
+    const o = document.createElement('option');
+    o.value = o.textContent = v;
+    if (v === value) o.selected = true;
+    el.appendChild(o);
+  }
+}
+
+async function init() {
+  const opt = await api({ action: 'options' });
+  fillSelect($('location'), opt.accents, opt.defaults.accent);
+  fillSelect($('scheme'), opt.schemes, opt.defaults.scheme);
+  fillSelect($('mode'), opt.modes, opt.defaults.mode);
+  fillSelect($('nasal'), opt.nasals, opt.defaults.nasal);
+  fillSelect($('from-accent'), opt.accents, opt.defaults.accent);
+  fillSelect($('to-accent'), opt.accents, opt.defaults.accent);
+  fillSelect($('from-scheme'), opt.schemes, opt.defaults.scheme);
+  fillSelect($('to-scheme'), opt.schemes, opt.defaults.scheme);
+  for (const ex of EXAMPLES) {
+    const a = document.createElement('a');
+    a.textContent = ex;
+    a.onclick = () => setSource(ex);
+    $('examples').appendChild(a);
+  }
+}
+
+// 改原文时清掉下游结果，避免用到旧内容
+function setSource(text) {
+  $('text').value = text;
+  $('norm').value = '';
+  $('seg').value = '';
+  $('oral').value = '';
+  $('pinyin-out').textContent = '';
+}
+$('text').addEventListener('input', () => { $('norm').value = ''; $('seg').value = ''; $('oral').value = ''; });
+$('norm').addEventListener('input', () => { $('seg').value = ''; $('oral').value = ''; });
+$('seg').addEventListener('input', () => { $('oral').value = ''; });
+
+async function withBusy(btn, fn) {
+  btn.classList.add('busy');
+  try { return await fn(); } finally { btn.classList.remove('busy'); }
+}
+
+$('btn-normalize').onclick = () => withBusy($('btn-normalize'), async () => {
+  const src = $('text').value;
+  if (!src.trim()) return;
+  const r = await api({ action: 'normalize', text: src });
+  $('norm').value = r.text || '';
+  $('seg').value = ''; $('oral').value = '';
+});
+
+// 分词：先把原文规范化（norm 空着时），再自动分词填入 seg，供用户二次编辑
+$('btn-segment').onclick = () => withBusy($('btn-segment'), async () => {
+  if (!$('text').value.trim()) return;
+  if (!$('norm').value.trim()) {
+    const n = await api({ action: 'normalize', text: $('text').value });
+    $('norm').value = n.text || '';
+  }
+  const r = await api({ action: 'segment', text: $('norm').value, auto: true });
+  $('seg').value = r.text || '';
+  $('oral').value = '';
+});
+
+$('btn-oral').onclick = () => withBusy($('btn-oral'), async () => {
+  if (!$('seg').value.trim()) return;
+  const r = await api({ action: 'translate', text: $('seg').value, auto: false });
+  $('oral').value = r.text || '';
+});
+
+function pinyinInput() {
+  return $('oral').value.trim() || $('seg').value.trim();
+}
+
+async function runPinyin(kind) {
+  const btn = $(kind === 'pinyin' ? 'btn-pinyin' : 'btn-ipa');
+  const text = pinyinInput();
+  if (!text) { $('pinyin-out').textContent = '请先分词'; return; }
+  btn.classList.add('busy'); $('status').textContent = '处理中…';
+  const r = await api({ action: kind, text, location: $('location').value, mode: $('mode').value,
+                        nasal: $('nasal').value, seq_only: $('seq_only').checked, scheme: $('scheme').value });
+  btn.classList.remove('busy'); $('status').textContent = '';
+  $('pinyin-out').textContent = r.text || '';
+}
+$('btn-pinyin').onclick = () => runPinyin('pinyin');
+$('btn-ipa').onclick = () => runPinyin('ipa');
+
+function candHTML(c) {
+  return '<span class="cand">' + esc(c.text) + '<small>' + esc(c.pinyin) + '</small>' +
+    (c.note ? '<small>〔' + esc(c.note) + '〕</small>' : '') + '</span>';
+}
+
+async function runLookup() {
+  const text = $('lookup-text').value.trim();
+  const out = $('lookup-out');
+  if (!text) { out.textContent = ''; return; }
+  $('btn-lookup').classList.add('busy');
+  const r = await api({ action: 'lookup', text, fuzzy_coda: $('lookup-coda').checked, accent_fuzzy: $('lookup-accent').checked });
+  $('btn-lookup').classList.remove('busy');
+  if (r.error) { out.innerHTML = '<span class="error">' + esc(r.error) + '</span>'; return; }
+  let html = '<div class="lookup-seg">切分：' + r.segments.map(s => esc(s.join(' '))).join(' / ') + '</div>';
+  if (r.segments[0].length > 1) {
+    html += '<div class="lookup-line"><b>词</b>　' +
+      (r.words.length ? r.words.map(candHTML).join('') : '（词典里没有对应的词）') + '</div>';
+  }
+  for (const [syl, cands] of r.chars) {
+    html += '<div class="lookup-line"><b>' + esc(syl) + '</b>　' +
+      (cands.length ? cands.map(candHTML).join('') : '（无）') + '</div>';
+  }
+  out.innerHTML = html;
+}
+$('btn-lookup').onclick = runLookup;
+$('lookup-text').onkeydown = e => { if (e.key === 'Enter') runLookup(); };
+
+$('btn-convert').onclick = () => withBusy($('btn-convert'), async () => {
+  const r = await api({ action: 'convert', han: $('conv-han').value, seq: $('conv-seq').value,
+    from_accent: $('from-accent').value, to_accent: $('to-accent').value,
+    from_scheme: $('from-scheme').value, to_scheme: $('to-scheme').value, nasal: $('nasal').value });
+  $('conv-out').textContent = r.text || '';
+});
+
+$('btn-single').onclick = () => withBusy($('btn-single'), async () => {
+  const text = $('single-text').value;
+  if (!text.trim()) return;
+  const r = await api({ action: 'single', text });
+  $('single-out').textContent = r.text || '';
+});
+$('single-text').onkeydown = e => { if (e.key === 'Enter') $('btn-single').click(); };
+
+// 输入便利：所有输入框里 ee 自动变成 ê（带剩余光标位置）
+function enableEe(el) {
+  el.addEventListener('input', () => {
+    if (!/ee/i.test(el.value)) return;
+    const pos = el.selectionStart;
+    const before = el.value.slice(0, pos).replace(/ee/gi, 'ê');
+    const after = el.value.slice(pos).replace(/ee/gi, 'ê');
+    el.value = before + after;
+    const p = before.length;
+    try { el.setSelectionRange(p, p); } catch (e) {}
+  });
+}
+document.querySelectorAll('input[type=text], textarea').forEach(enableEe);
+
+const CONV_EXAMPLES = [
+  { label: '汕头「冤家」→ 府城', seq: 'uang1 gê1', han: '冤家', from_accent: '汕头', to_accent: '府城', from_scheme: '潮拼 (Peng\'im)', to_scheme: '潮拼 (Peng\'im)' },
+  { label: '揭阳「家己」→ 汕头', seq: 'ga1 di7|li7', han: '家己', from_accent: '揭阳', to_accent: '汕头', from_scheme: '潮拼 (Peng\'im)', to_scheme: '潮拼 (Peng\'im)' },
+  { label: '潮拼 → 白话字', seq: 'diê5 ziu1', han: '', from_accent: '府城', to_accent: '府城', from_scheme: '潮拼 (Peng\'im)', to_scheme: '白话字 (符号声调)' },
+  { label: '陈恩泉 → 白话字', seq: 'ua2 ng eg4 mo5', han: '', from_accent: '府城', to_accent: '府城', from_scheme: '陈恩泉拼音', to_scheme: '白话字 (符号声调)' }
+];
+for (const ex of CONV_EXAMPLES) {
+  const a = document.createElement('a');
+  a.textContent = ex.label;
+  a.onclick = () => {
+    $('conv-seq').value = ex.seq;
+    $('conv-han').value = ex.han;
+    $('from-accent').value = ex.from_accent;
+    $('to-accent').value = ex.to_accent;
+    if ([...$('from-scheme').options].some(o => o.value === ex.from_scheme)) $('from-scheme').value = ex.from_scheme;
+    if ([...$('to-scheme').options].some(o => o.value === ex.to_scheme)) $('to-scheme').value = ex.to_scheme;
+    $('conv-out').textContent = '';
+  };
+  $('conv-examples').appendChild(a);
+}
+
+
+// 字符表：筛选 + 点击复制
+let charItems = [];
+async function loadChars() {
+  const d = await api({ action: 'chars' });
+  charItems = d.items;
+  for (const g of d.groups) { const o = document.createElement('option'); o.textContent = g; $('chars-group').appendChild(o); }
+  renderChars();
+}
+function renderChars() {
+  const kind = $('chars-kind').value, group = $('chars-group').value;
+  const q = $('chars-q').value.trim().toLowerCase(), contains = $('chars-contains').checked;
+  $('chars-group').disabled = !(kind === '全部' || kind === '韵母');
+  const hit = s => s && (contains ? s.toLowerCase().includes(q) : s.toLowerCase().startsWith(q));
+  const list = charItems.filter(it =>
+    (kind === '全部' || it.kind === kind) &&
+    (group === '全部' || it.kind !== '韵母' || it.group === group) &&
+    (group === '全部' || kind !== '全部' || it.kind === '韵母') &&
+    (!q || hit(it.py) || hit(it.ipa)));
+  const byGroup = new Map();
+  for (const it of list) { if (!byGroup.has(it.group)) byGroup.set(it.group, []); byGroup.get(it.group).push(it); }
+  let html = '';
+  for (const [g, items] of byGroup) {
+    html += '<div class="sub">' + esc(g) + '（' + items.length + '）</div>';
+    for (const it of items) {
+      html += '<span class="cell">' +
+        (it.py ? '<span data-copy="' + esc(it.py) + '">' + esc(it.py) + '</span>' : '') +
+        (it.ipa ? '<span class="ipa" data-copy="' + esc(it.ipa) + '">' + esc(it.ipa) + '</span>' : '') +
+        (it.note ? '<span class="note">' + esc(it.note) + '</span>' : '') + '</span>';
+    }
+  }
+  $('chars').innerHTML = html || '<span class="step-note">没有匹配的字符</span>';
+  $('chars-count').textContent = list.length + ' 项';
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  $('chars-toast').textContent = '已复制：' + text;
+}
+$('chars').addEventListener('click', e => { const c = e.target.dataset && e.target.dataset.copy; if (c) copyText(c); });
+['chars-kind', 'chars-group', 'chars-contains'].forEach(id => $(id).addEventListener('change', renderChars));
+$('chars-q').addEventListener('input', renderChars);
+loadChars();
+
+init();
+</script>
+</body>
+</html>
