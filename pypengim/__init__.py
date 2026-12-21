@@ -30,7 +30,7 @@ _EXPORTS = {
     'validity': ('validity', None),
 }
 _MODULES = ('romanization', 'utils', 'accent', 'core', 'syllable', 'g2pw', 'lexicon', 'segmenter', 'normalizer',
-            'result', 'predictor', 'lookup', 'validity')
+            'result', 'predictor', 'lookup', 'validity', 'ipa')
 
 __all__ = list(_EXPORTS) + ['romanization', 'utils', 'DATA_DIR']
 __version__ = '0.2.0'

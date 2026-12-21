@@ -242,6 +242,21 @@ class PyPengIm:
             return sep.join(ipa.get(ph, ph) for ph in utils.pinyin_to_phoneme_list(py))
         return ['|'.join(one(py) for py in token.split('|')) for token in pinyin_seq.split(' ')]
 
+    @staticmethod
+    def from_IPA(ipa):
+        """国际音标 -> 潮拼（to_IPA 的逆操作）。
+
+        ipa 可以是单个音标音节（字符串，空格可有可无，如 'ts ui ˥˧'、'tsui˥˧'），
+        也可以是 to_IPA 返回的列表（每项可含 | 分隔的多音候选）。无法识别的返回 None（列表时对应项为 None）。
+        """
+        from .ipa import ipa_to_pengim
+
+        def one(item):
+            return '|'.join(ipa_to_pengim(py) or '' for py in item.split('|')) or None
+        if isinstance(ipa, (list, tuple)):
+            return [one(item) for item in ipa]
+        return one(ipa)
+
     def to_phoneme(self, pinyin_seq):
         """潮拼序列 -> 音素列表（"声母 韵母声调"），便于 MFA 等工具训练。"""
         return ['|'.join(utils.pinyin_to_phoneme(py) for py in token.split('|')) for token in pinyin_seq.split(' ')]
