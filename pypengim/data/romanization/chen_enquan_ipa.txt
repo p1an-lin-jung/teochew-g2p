@@ -72,8 +72,8 @@ on#õ
 oq#õʔ
 ion#iõ
 ioq#iõʔ
-wn#ɯ̃
-wq#ɯ̃ʔ
+wn#ũɯ
+wq#ũɯʔ
 ain#ãi
 aiq#ãiʔ
 uain#uãi
@@ -133,9 +133,18 @@ iek#iek
 ieh#ieʔ
 ien#ĩẽ
 iej#ieŋ
+iem#iem
+iep#iep
+ieu#ieu
 uaq#ũãʔ
 uei#ueɪ
 ei#eɪ
 er#ɤ
 erh#ɤʔ
 ern#ɤ̃
+
+% 纯鼻音（原书未单列，按 wn [ũɯ]、wq [ũɯʔ] 类推）
+% 陈恩泉方案的 wn 原书记作 [ũɯ]（自成音节鼻音 ng，例字 秧），wq 记作 [ũɯʔ]。
+% 本文件上文的 wn 一行沿用原书韵母表的写法；本仓库潮拼 en 的 IPA 写作 ɯ̃。
+hwn#hũɯ
+hwq#hũɯʔ
