@@ -138,6 +138,8 @@
 铰毛#ga1 mon5
 铰刀#ga1 do1
 铰螺#ga1 lo5
+胶罗#ga1 lo5
+䜰䜮#ga1 lo5
 愈更㩼#ru2 gêng3 zoi7
 愈来愈#ru2 lai5 ru2
 骤然#zou6 riêng5
@@ -816,3 +818,6 @@
 掊觅#buê2 cuê7
 指阿指#gi2 a1 gi2
 狐狸精#hou5 lai5 zian1
+嘀嗒#di1 da5
+啲禾#di1 da5
+的禾#di1 da5
