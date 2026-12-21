@@ -149,3 +149,6 @@ cython_debug/
 
 # 暂不入库的语料
 corpus/
+
+# 本地开发日志，不入库
+doc/开发日志.md
