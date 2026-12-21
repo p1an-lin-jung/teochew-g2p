@@ -1,23 +1,186 @@
-ky: 
+# 口音配置：府城音 -> 各地口音。
+#
+# 每个口音的转换按以下优先级查找，命中即停：
+#   1. path 指向的特例表（词级 > 字级），格式见 pypengim/data/readme.md。
+#      写成「字_府城音#府城音」表示该字保持府城读音，不按规则转换。
+#   2. rules.conditional：条件规则，只在指定声母（initials）、声调（tones，可省略）下生效，按书写顺序取第一条命中的。
+#   3. rules.finals：总体规则，府城韵母 -> 目标韵母，声母、声调不变。成音节鼻音（如 hng）整体替换。
+#   4. 都没命中：与府城音相同。
+#
+# path、rules 都可以省略。定制新口音时，先写 rules，再把不符合规则的字写进特例表。
+
+hs:
+  path: to_Husiann.txt
+  name: "现代府城"
+  rules:
+    finals:
+      # 元音高化
+      iam: iem
+      iab: ieb
+      iou: ieu
+
+bh:
+  name: "枫凤"
+  rules:
+    finals:
+      # 与府城基本相同，但没有闭口韵
+      iam: iêng
+      iab: iêg
+
+ky:
   path: to_Kityall.txt
   name: "揭阳"
-  
-st: 
+  rules:
+    finals:
+      # 榕江化
+      ing: êng
+      ig: êg
+      iêng: iang
+      iêg: iag
+      uêng: uang
+      uêg: uag
+      iê: io
+      iêh: ioh
+      iên: ion
+      iou: iao
+      iouh: iaoh
+      ioun: iaon
+      oin: ain
+      hng: hêng
+    conditional:
+      - initials: [b]
+        tones: [8]
+        finals: {ig: iag}
+      - initials: [m]
+        finals: {ong: oun}
+
+st:
   path: to_Swatow.txt
   name: "汕头"
+  rules:
+    finals:
+      iêng: iang
+      iêg: iag
+      uêng: uang
+      uêg: uag
+      iê: io
+      iêh: ioh
+      iên: ion
+      iou: iao
+      iouh: iaoh
+      ioun: iaon
+      uam: uang
+      uab: uag
+      hng: heng
+    conditional:
+      - initials: [m]
+        finals: {ong: oun}
 
-th: 
+th:
   path: to_Tenhigh.txt
-  name: "澄海"
+  name: "澄海（澄城片）"
+  rules:
+    finals:
+      # 无闭口韵
+      am: ang
+      iam: iang
+      im: ing
+      om: ong
+      uam: uang
+      ab: ag
+      iab: iag
+      ib: ig
+      uab: uag
+      iêng: iang
+      iêg: iag
+      uêng: uang
+      uêg: uag
+      hng: heng
 
-gz_c: 
+gz_c:
   path: to_Gimzieh_c.txt
   name: "金石-经典"
+  rules:
+    finals:
+      # 无闭口韵
+      am: ang
+      iam: iang
+      im: ing
+      om: ong
+      uam: uang
+      ab: ag
+      iab: iag
+      ib: ig
+      uab: uag
+      # 榕江化
+      ing: êng
+      ig: êg
+      iêng: iang
+      iêg: iag
+      uêng: uang
+      uêg: uag
+    conditional:
+      - initials: [b]
+        tones: [8]
+        finals: {ig: iag}
+      - initials: [b, p, bh, m]
+        finals: {oi: uê, oih: uêh, oin: uên}
 
-gz_g: 
+gz_g:
   path: to_Gimzieh_g.txt
   name: "金石-泛"
+  rules:
+    finals:
+      # 无闭口韵
+      am: ang
+      iam: iang
+      im: ing
+      om: ong
+      uam: uang
+      ab: ag
+      iab: iag
+      ib: ig
+      uab: uag
+      # 榕江化
+      ing: êng
+      ig: êg
+      iêng: iang
+      iêg: iag
+      uêng: uang
+      uêg: uag
+    conditional:
+      - initials: [b]
+        tones: [8]
+        finals: {ig: iag}
+      - initials: [b, p, bh, m]
+        finals: {oi: uê, oih: uêh, oin: uên}
 
-ap: 
+ap:
   path: to_Ampou.txt
   name: "庵埠"
+  rules:
+    finals:
+      # 无闭口韵
+      am: ang
+      iam: iang
+      im: ing
+      om: ong
+      uam: uang
+      ab: ag
+      iab: iag
+      ib: ig
+      uab: uag
+      # 榕江化
+      ing: êng
+      ig: êg
+      iêng: iang
+      iêg: iag
+      uêng: uang
+      uêg: uag
+      iê: io
+      iêh: ioh
+      iên: ion
+    conditional:
+      - initials: [b]
+        tones: [8]
+        finals: {ig: iag}
