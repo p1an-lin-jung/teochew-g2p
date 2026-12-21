@@ -36,14 +36,18 @@ class G2PResult:
     surnames: List[WordToken] = field(default_factory=list)
 
     def pinyin_seq(self):
-        """潮拼序列：空格分隔，多音字候选用 | 分隔，去掉 * 标记；没有读音的字原样输出（整个词）。"""
+        """潮拼序列：空格分隔，多音字候选用 | 分隔，去掉 * 标记；没有读音的字原样输出该字。
+
+        字数与读音数对不上的词（词典数据有误）无法逐字对应，没有读音的位置输出整个词。
+        """
         result = []
         for token in self.tokens:
-            for prons in token.readings:
+            aligned = token.aligned()
+            for i, prons in enumerate(token.readings):
                 if prons != [UNKNOWN]:
                     result.append('|'.join(py.replace('*', '') for py in prons))
                 else:
-                    result.append(token.word)
+                    result.append(token.word[i] if aligned else token.word)
         return ' '.join(result)
 
     def pairs(self):

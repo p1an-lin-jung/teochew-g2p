@@ -80,6 +80,12 @@ class TestResult(unittest.TestCase):
         self.assertEqual(result.to_dict('pujn')['pinyin_seq'], 'tie5 tsiu1 ， ke1|ka1')
         self.assertEqual(result.to_dict()['result'][0], ['潮州', ['diê5'], ['ziu1']])
 
+    def test_unknown_char_inside_manual_word(self):
+        # 手动分词时标点没有用空格隔开：序列里只输出该标点，不输出整个词
+        result = TOOL.convert('粿条，爱', auto_split=False)
+        self.assertEqual(result.pinyin_seq(), 'guê2 diou5 ， ain3')
+        self.assertEqual(TOOL.pinyin('粿条，爱', auto_split=False)['pinyin_seq'], 'guê2 diou5 ， ain3')
+
 
 class TestFacade(unittest.TestCase):
     def test_legacy_alias_and_attrs(self):
