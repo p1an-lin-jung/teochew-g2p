@@ -60,6 +60,7 @@ class PyPengIm:
         }
         self._heteronym = HeteronymPredictor(self.lexicon)
         self._lookup = None
+        self._homophone = None
         if mode == 'model':
             self.load_model()
 
@@ -85,10 +86,13 @@ class PyPengIm:
         return self.predictors['model'].model
 
     # ---------------------------------------------------------------- 注音
-    def convert(self, text, heteronym=False, accent='', auto_split=True, mode=None, nasal=None, normalize=None):
+    def convert(self, text, heteronym=False, accent='', auto_split=True, mode=None, nasal=None, normalize=None,
+                homophone=False):
         """汉字转拼音，返回 G2PResult。参数同 pinyin()（没有 scheme，输出格式由 G2PResult 的方法决定）。"""
         mode = mode or self.mode
         self._check_mode(mode)
+        if homophone:
+            text = self.to_standard(text)
         if self.normalize if normalize is None else normalize:
             text = self.normalizer.normalize(text)
         text = text.upper()
@@ -108,7 +112,7 @@ class PyPengIm:
         return G2PResult(tokens, surnames)
 
     def pinyin(self, text, heteronym=False, accent='', auto_split=True, scheme='pengim', mode=None, nasal=None,
-               normalize=None):
+               normalize=None, homophone=False):
         """汉字转拼音，返回 {'result', 'pinyin_seq', 'surname_notice'}。
 
         scheme: 输出的拼音方案，默认 'pengim'（潮拼）。可选值见 romanization.available_schemes()。
@@ -117,10 +121,11 @@ class PyPengIm:
               读音由模型按整句上下文给出（府城音）；heteronym=True 时两种模式一样，列出所有读音。
         nasal: True 鼻化韵写法（nin5）/ False 不带鼻化韵（ni5），不写时用实例的默认值。'result' 与 'pinyin_seq' 都会按此输出。
         normalize: 是否先做文本规范化（如 2026年 -> 二零二六年），不写时用实例的默认值。
+        homophone: 是否先把网络谐音字（如 瓦→我、吕→你）换成正字，默认否。见 homophone_converter()。
         """
         self._check_scheme(scheme)
         return self.convert(text, heteronym=heteronym, accent=accent, auto_split=auto_split, mode=mode,
-                            nasal=nasal, normalize=normalize).to_dict(scheme)
+                            nasal=nasal, normalize=normalize, homophone=homophone).to_dict(scheme)
 
     def cut(self, text):
         """注音用的分词结果（列表）。字典里没有的字符单独成词，# 并回前一个词。"""
@@ -193,6 +198,22 @@ class PyPengIm:
         for code, name in self._accent_converter.accents().items():
             result[name] = token.to_list() if code == BASE else self._convert_token_accent(token, code).to_list()
         return result
+
+    # ---------------------------------------------------------------- 谐音字
+    def homophone_converter(self):
+        """返回谐音字转换器 pypengim.homophone.HomophoneConverter（第一次使用时才读表）。"""
+        if self._homophone is None:
+            from .homophone import HomophoneConverter
+            self._homophone = HomophoneConverter()
+        return self._homophone
+
+    def to_standard(self, text):
+        """网络谐音字 -> 正字，如 '瓦爱吕' -> '我欲你'。谐音字和正字相同时不变。"""
+        return self.homophone_converter().convert(text)
+
+    def homophone_lookup(self, word):
+        """谐音字（或词）的解释：[{word 谐音字, standard 首选正字, standards 全部正字, pinyin, meaning}]。"""
+        return [e.to_dict() for e in self.homophone_converter().lookup(word)]
 
     # ---------------------------------------------------------------- 拼音合法性
     @staticmethod

@@ -180,6 +180,8 @@ def handle(action, d):
         return {'text': pinyin_tool.to_oral(d['text'].split(' '))}
     if action == 'normalize':
         return {'text': utils.num_to_chinese_smart(d['text'])}
+    if action == 'standard':
+        return {'text': pinyin_tool.to_standard(d['text'])}
     if action == 'num':
         return {'text': utils.num_to_chinese(d['text'])}
     if action == 'single':

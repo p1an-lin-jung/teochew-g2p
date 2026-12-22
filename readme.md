@@ -421,8 +421,22 @@ pinyin_tool.check_syllable('ziu4')       # (False, '非入声音节不能带 4�
   - 入声（`-h`、`-b`、`-g` 收尾，`-ng` 不算；自成音节 `ngh`、`hngh` 也算入声）只能带 4、8 调；
   - 其余舒声、鼻化韵、自成音节鼻音只能带 1、2、3、5、6、7 调。
 
-#### 16、谐音字查询正字【待定】
-由【奥】查询【沤】，由【华普】查询【喝誧】,【拉普】查询【喇誧】。[TODO]
+#### 16、谐音字转正字
+潮汕人在微信、抖音等平台常把字写成同音或近音的谐音字（如 瓦=我、吕=你、爱=欲）。对照表在 `pypengim/data/word_dict/homophone_substitution.txt`，每行 `谐音字#正字#拼音#普通话释义`。
+```
+pinyin_tool.to_standard('瓦爱吕，甲吕浪呆')        # '我欲你，佮你朖代'
+pinyin_tool.homophone_lookup('矮')               # 矮 → 哙（啊）、会；含拼音和释义
+pinyin_tool.pinyin('瓦爱吕', homophone=True)['pinyin_seq']   # 先转正字再注音
+
+from pypengim.homophone import HomophoneConverter
+conv = HomophoneConverter()
+conv.convert('朋友矮，勒食饱未')                  # '朋友啊，你食饱未'
+conv.lookup('瓦')[0].to_dict()
+```
+- 转换时最长优先，只取首选正字；谐音字和正字相同的（如 无、落雨）不变。
+- 拉丁谐音字不分大小写，前后不紧挨字母才匹配（`for` 不会匹配 `before` 里的 for）。
+- `homophone=True` 会把文本里的谐音字一律换成正字。不少谐音字本身也是常用字（爱、无、地、公、以……），普通文本不要打开。
+- GUI 第 2 步有“谐音字转正字”按钮。
 
 ### 代码结构
 ```
@@ -435,9 +449,11 @@ pypengim/
 ├── lexicon.py     LexiconStore：字表、词表的统一加载与缓存，各组件共用
 ├── accent.py      AccentConverter：口音转换（规则 + 特例）与口音互转
 ├── lookup.py      PinyinLookup：拼音反查
+├── homophone.py   HomophoneConverter：网络谐音字 -> 正字
 ├── syllable.py    Syllable 值对象：音节拆分、鼻化韵写法；声母韵母表
 ├── romanization.py 拼音方案互转
 ├── g2pw.py        g2pW 模型（ONNX）的下载与推理
+├── ipa.py         IPA -> 潮拼反向转换
 └── utils.py       零散工具函数
 ```
 注音流程：规范化 → 分词 → 读音预测 → 口音转换 → 鼻化韵写法 → `G2PResult`。各组件都可以单独使用，例如：

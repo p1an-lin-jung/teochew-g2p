@@ -73,6 +73,7 @@
   <div class="step">
     <div class="step-head"><span class="step-no">2</span><span class="step-title">文本规范化</span>
       <button id="btn-normalize">规范化</button>
+      <button id="btn-standard">谐音字转正字</button>
       <span class="step-note">可选，不改也可以直接分词</span></div>
     <textarea id="norm" rows="1" placeholder="规范化结果（空着则用上面的原文）"></textarea>
   </div>
@@ -225,6 +226,14 @@ $('btn-normalize').onclick = () => withBusy($('btn-normalize'), async () => {
   const src = $('text').value;
   if (!src.trim()) return;
   const r = await api({ action: 'normalize', text: src });
+  $('norm').value = r.text || '';
+  $('seg').value = ''; $('oral').value = '';
+});
+
+$('btn-standard').onclick = () => withBusy($('btn-standard'), async () => {
+  const src = $('text').value;
+  if (!src.trim()) return;
+  const r = await api({ action: 'standard', text: src });
   $('norm').value = r.text || '';
   $('seg').value = ''; $('oral').value = '';
 });
