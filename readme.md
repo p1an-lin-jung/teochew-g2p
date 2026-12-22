@@ -424,14 +424,16 @@ pinyin_tool.check_syllable('ziu4')       # (False, '非入声音节不能带 4�
 #### 16、谐音字转正字
 潮汕人在微信、抖音等平台常把字写成同音或近音的谐音字（如 瓦=我、吕=你、爱=欲）。对照表在 `pypengim/data/word_dict/homophone_substitution.txt`，每行 `谐音字#正字#拼音#普通话释义`。
 ```
-pinyin_tool.to_standard('瓦爱吕，甲吕浪呆')        # '我欲你，佮你朖代'
-pinyin_tool.homophone_lookup('矮')               # 矮 → 哙（啊）、会；含拼音和释义
-pinyin_tool.pinyin('瓦爱吕', homophone=True)['pinyin_seq']   # 先转正字再注音
+pinyin_tool.to_standard('瓦黄北吕')                 # '我唔𧧸你'
+pinyin_tool.to_standard('朋友矮，勒食饱未')           # '朋友哙，你食饱未'
+pinyin_tool.to_standard('鸡市')                     # '街市'
+pinyin_tool.homophone_lookup('矮')                  # 矮 → 哙（啊）、会，含拼音和释义
+pinyin_tool.pinyin('瓦黄北吕', homophone=True)['pinyin_seq']   # 'ua2 m6 bag4 le2'（先转正字再注音）
 
 from pypengim.homophone import HomophoneConverter
 conv = HomophoneConverter()
-conv.convert('朋友矮，勒食饱未')                  # '朋友啊，你食饱未'
-conv.lookup('瓦')[0].to_dict()
+conv.convert('瓦莫吕')                              # '我孬你'
+conv.lookup('吕')[0].to_dict()                      # {'word': '吕', 'standard': '你', 'pinyin': 'le2', ...}
 ```
 - 转换时最长优先，只取首选正字；谐音字和正字相同的（如 无、落雨）不变。
 - 拉丁谐音字不分大小写，前后不紧挨字母才匹配（`for` 不会匹配 `before` 里的 for）。

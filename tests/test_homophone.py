@@ -38,9 +38,10 @@ class TestConvert(unittest.TestCase):
     def test_single_and_words(self):
         self.assertEqual(CONV.convert('瓦'), '我')
         self.assertEqual(CONV.convert('瓦爱吕'), '我欲你')       # 长词优先：爱→欲
-        self.assertEqual(CONV.convert('甲吕浪呆'), '佮你朖代')
-        self.assertEqual(CONV.convert('朋友矮，勒食饱未'), '朋友啊，你食饱未')
+        self.assertEqual(CONV.convert('黄北吕'), '唔𧧸你')
+        self.assertEqual(CONV.convert('朋友矮，勒食饱未'), '朋友哙，你食饱未')
         self.assertEqual(CONV.convert('瓦莫吕'), '我孬你')       # 瓦、莫、吕
+        self.assertEqual(CONV.convert('瓦唔北吕'), '我唔𧧸你')     # 唔北 整词匹配
 
     def test_unchanged(self):
         self.assertEqual(CONV.convert('兵在精而不在多'), '兵在精而不在多')

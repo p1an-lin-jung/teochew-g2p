@@ -7,7 +7,7 @@
     from pypengim.homophone import HomophoneConverter
     conv = HomophoneConverter()
     conv.convert('瓦爱吕')            # '我爱你'
-    conv.convert('甲吕浪呆')          # '佮你朖代'
+    conv.convert('黄北吕')            # '唔𧧸你'
     conv.lookup('瓦')                 # [HomophoneEntry(...)]
     conv.scan('瓦爱吕')               # 逐个匹配，最长优先
 
