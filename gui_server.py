@@ -239,9 +239,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    host = os.environ.get('HOST', '127.0.0.1')
     port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get('PORT', 7860))
-    server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
-    print('http://127.0.0.1:{}'.format(port))
+    server = ThreadingHTTPServer((host, port), Handler)
+    print('http://{}:{}'.format(host, port))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

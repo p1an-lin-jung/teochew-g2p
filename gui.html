@@ -54,6 +54,9 @@
   .cell .note { color: #999; cursor: default; }
   .cell .note:hover { background: none; }
   #chars-toast { color: #2c5d8f; font-size: 12px; }
+  .out-wrap { position: relative; }
+  .out-wrap .out { padding-right: 64px; }
+  .copy-btn { position: absolute; top: 5px; right: 5px; font-size: 12px; padding: 1px 8px; }
 </style>
 </head>
 <body>
@@ -66,8 +69,14 @@
   <div class="step">
     <div class="step-head"><span class="step-no">1</span><span class="step-title">输入文本</span>
       <span class="step-note">数字、日期、单位在下一步自动规范化</span></div>
-    <textarea id="text" rows="2" placeholder="输入汉字，如：我在潮汕食粿条"></textarea>
+    <textarea id="text" rows="2" placeholder="输入汉字，如：我在潮汕食粿条（Ctrl/⌘ + Enter 一键注音）"></textarea>
     <div class="examples" id="examples"></div>
+    <div class="row">
+      <button id="btn-oneclick" class="primary">一键注音</button>
+      <label><input type="checkbox" id="oc-standard"> 谐音字转正字</label>
+      <label><input type="checkbox" id="oc-oral"> 口语化</label>
+      <span class="step-note">自动跑完 2–5 步，中间结果都会填好；哪步不满意就改那一格，再点第 5 步的“拼音转换”</span>
+    </div>
   </div>
 
   <div class="step">
@@ -106,7 +115,7 @@
       <button id="btn-ipa">转国际音标</button>
       <span id="status" style="font-size:12px;color:#888"></span>
     </div>
-    <div id="pinyin-out" class="out"></div>
+    <div class="out-wrap"><div id="pinyin-out" class="out"></div><button class="copy-btn" data-target="pinyin-out">复制</button></div>
   </div>
 
   <h2>口音 / 拼音方案互转</h2>
@@ -124,7 +133,7 @@
     <label>目标方案 <select id="to-scheme"></select></label>
     <button id="btn-convert">互转</button>
   </div>
-  <div id="conv-out" class="out"></div>
+  <div class="out-wrap"><div id="conv-out" class="out"></div><button class="copy-btn" data-target="conv-out">复制</button></div>
 
   </div>
 
@@ -144,7 +153,7 @@
     <input type="text" id="single-text" class="field" placeholder="输入一个字">
     <button id="btn-single">查询各口音读音</button>
   </div>
-  <div id="single-out" class="out"></div>
+  <div class="out-wrap"><div id="single-out" class="out"></div><button class="copy-btn" data-target="single-out">复制</button></div>
 
   <h2>字符表</h2>
   <p class="hint">左边潮拼，右边（蓝色）国际音标，点哪个复制哪个。搜索按开头匹配潮拼或音标。</p>
@@ -273,6 +282,28 @@ async function runPinyin(kind) {
 $('btn-pinyin').onclick = () => runPinyin('pinyin');
 $('btn-ipa').onclick = () => runPinyin('ipa');
 
+// 一键注音：从原文重新跑 规范化（可选先转正字）→ 分词 →（可选口语化）→ 注音，中间结果全部填回各步
+async function runOneClick() {
+  const src = $('text').value;
+  if (!src.trim()) return;
+  const btn = $('btn-oneclick');
+  btn.classList.add('busy'); $('status').textContent = '处理中…';
+  try {
+    let text = src;
+    if ($('oc-standard').checked) text = (await api({ action: 'standard', text })).text || '';
+    text = (await api({ action: 'normalize', text })).text || '';
+    $('norm').value = text;
+    $('seg').value = (await api({ action: 'segment', text, auto: true })).text || '';
+    $('oral').value = $('oc-oral').checked
+      ? (await api({ action: 'translate', text: $('seg').value, auto: false })).text || '' : '';
+  } finally {
+    btn.classList.remove('busy');
+  }
+  await runPinyin('pinyin');
+}
+$('btn-oneclick').onclick = runOneClick;
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runOneClick(); } });
+
 function candHTML(c) {
   return '<span class="cand">' + esc(c.text) + '<small>' + esc(c.pinyin) + '</small>' +
     (c.note ? '<small>〔' + esc(c.note) + '〕</small>' : '') + '</span>';
@@ -390,9 +421,19 @@ async function copyText(text) {
     const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand('copy'); ta.remove();
   }
-  $('chars-toast').textContent = '已复制：' + text;
 }
-$('chars').addEventListener('click', e => { const c = e.target.dataset && e.target.dataset.copy; if (c) copyText(c); });
+$('chars').addEventListener('click', async e => {
+  const c = e.target.dataset && e.target.dataset.copy;
+  if (c) { await copyText(c); $('chars-toast').textContent = '已复制：' + c; }
+});
+// 结果框右上角的“复制”按钮
+document.querySelectorAll('.copy-btn').forEach(btn => btn.addEventListener('click', async () => {
+  const text = $(btn.dataset.target).textContent;
+  if (!text) return;
+  await copyText(text);
+  btn.textContent = '已复制';
+  setTimeout(() => { btn.textContent = '复制'; }, 1200);
+}));
 ['chars-kind', 'chars-group', 'chars-contains'].forEach(id => $(id).addEventListener('change', renderChars));
 $('chars-q').addEventListener('input', renderChars);
 loadChars();
