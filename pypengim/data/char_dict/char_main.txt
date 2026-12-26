@@ -2674,7 +2674,7 @@
 彟#huag8
 㕦#huah4
 越#uêg8
-侉#huai2|huain2|kua1
+侉#huai2|huain2
 怀#huai5
 隗#nguin5|kui5|huai5
 淮#huai5
@@ -6736,7 +6736,7 @@
 忐#tang2
 坦#tang2
 袒#tang2
-钽#dan7
+钽#dan7|tang2
 疸#tang2
 惝#tang2
 淌#tang2
