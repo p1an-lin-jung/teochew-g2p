@@ -75,7 +75,7 @@
       <button id="btn-oneclick" class="primary">一键注音</button>
       <label><input type="checkbox" id="oc-standard"> 谐音字转正字</label>
       <label><input type="checkbox" id="oc-oral"> 口语化</label>
-      <span class="step-note">自动跑完 2–5 步，中间结果都会填好；哪步不满意就改那一格，再点第 5 步的“拼音转换”</span>
+      <span class="step-note">一键自动跑完 2–5 步；中间过程可以手动修改，之后再点第 5 步的“拼音转换”</span>
     </div>
   </div>
 
@@ -83,7 +83,7 @@
     <div class="step-head"><span class="step-no">2</span><span class="step-title">文本规范化</span>
       <button id="btn-normalize">规范化</button>
       <button id="btn-standard">谐音字转正字</button>
-      <span class="step-note">可选，不改也可以直接分词</span></div>
+      <span class="step-note">可选，也可以直接分词</span></div>
     <textarea id="norm" rows="1" placeholder="规范化结果（空着则用上面的原文）"></textarea>
   </div>
 
@@ -97,7 +97,7 @@
   <div class="step">
     <div class="step-head"><span class="step-no">4</span><span class="step-title">口语化</span>
       <button id="btn-oral">转口语</button>
-      <span class="step-note">可选，按当前分词把普通话词换成潮汕话词；留空则直接用分词结果注音</span></div>
+      <span class="step-note">可选，按当前分词把普通话词映射成潮汕话词；留空则直接用分词结果注音；当前为硬映射，后续将改为转写模型。</span></div>
     <textarea id="oral" rows="1" placeholder="口语化结果"></textarea>
   </div>
 
@@ -139,7 +139,7 @@
 
   <aside>
   <h2>拼音反查</h2>
-  <p class="hint">输入潮拼查字词：声调可省，写了就只查该声调；ee 表示 ê（如 dieeziu = diê ziu）；可连写不加空格；nin / ni 两种写法都认；按各地口音规则和常见韵尾混淆模糊匹配。</p>
+  <p class="hint">输入潮拼查字词：声调可省；可输入ee 表示 ê（如 dieeziu = diê ziu）；可连写不加空格；兼容m、n、ng后的鼻化韵的两种写法（nin / ni） ；按各地口音规则和常见韵尾混淆模糊匹配。</p>
   <div class="row">
     <input type="text" id="lookup-text" class="field" placeholder="如 suantao、dieeziu、gêg ion5">
     <label><input type="checkbox" id="lookup-coda" checked> 韵尾模糊</label>
@@ -156,7 +156,7 @@
   <div class="out-wrap"><div id="single-out" class="out"></div><button class="copy-btn" data-target="single-out">复制</button></div>
 
   <h2>字符表</h2>
-  <p class="hint">左边潮拼，右边（蓝色）国际音标，点哪个复制哪个。搜索按开头匹配潮拼或音标。</p>
+  <p class="hint">左边潮拼，右边（蓝色）国际音标，可点击复制。搜索按开头匹配潮拼或音标。</p>
   <div class="row">
     <label>类型 <select id="chars-kind"><option>全部</option><option>声母</option><option>韵母</option><option>纯鼻音</option><option>声调</option><option>IPA 单字符</option></select></label>
     <label>韵母分类 <select id="chars-group"><option>全部</option></select></label>
@@ -179,11 +179,11 @@ const api = async data => {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const EXAMPLES = [
-  '我在潮汕食粿条，爱食工夫茶。',
+  '在潮汕吃粿条。',
   '2026年12月20日，价格是12.5元',
   '生理# 倚赖# 家己人',
   '方耀 翁万达',
-  '你 欲# 去 底块# 𨑨迌#'
+  '你要去哪里玩耍？'
 ];
 
 function fillSelect(el, values, value) {

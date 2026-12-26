@@ -98,3 +98,20 @@
 撮_coh4#cerh4
 𢫙_co7#cer7
 罪_zo6#zer6
+
+% ===== 补充：bing1 保持 bing1（不按 ing → êng 转换） =====
+邠_bing1#bing1
+宾_bing1#bing1
+彬_bing1#bing1
+傧_bing1#bing1
+斌_bing1#bing1
+缤_bing1#bing1
+滨_bing1#bing1
+镔_bing1#bing1
+豳_bing1#bing1
+賔_bing1#bing1
+玢_bing1#bing1
+浜_bing1#bing1
+乒_bing1#bing1
+槟_bing1#bing1
+殡_bing1#bing1

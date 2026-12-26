@@ -118,7 +118,23 @@ pinyin_tool.pinyin('家中',heteronym=True)
 
 
 #### 4、口音转换
-默认情况下，输出府城音(tc)，通过`accent`参数，可以转为汕头（st）、澄海（th）、揭阳（ky）三种口音
+默认情况下，输出府城音（tc），通过 `accent` 参数可以转为其它口音，口音代码见下表。
+
+|口音代码|口音名称|适用地区/场景|
+|--|--|--|
+| tc | 府城 | 比较理想的标准府城音|
+| hs | 现代府城| 发生了元音高化；适用于潮州老城区、古巷、登塘、文祠、归湖、意溪、赤凤等地 |
+| bh | 枫凤 | 适用于 湘桥区非古城区域、枫溪、凤塘、浮洋北部、江东北部、官塘、磷溪等地|
+| ky | 揭阳 | 揭东、榕城、潮阳的关埠金灶等地|
+| st | 汕头 | 市区音，其他的鮀浦、外砂-新溪、鸥汀-岐山等地有差异|
+| th | 澄海 | 主要面向澄海城区，其他地区（莲阳、东里、溪南、坝头、盐鸿等）有差异|
+| gz_c | 金石-经典 | 金石、沙溪、龙湖的一些村落|
+| gz_g | 金石-泛 | 金石、沙溪、龙湖、彩塘|
+| ap | 庵埠 | 庵埠镇，内部有差异|
+
+- 现代府城（`hs`）：元音高化，iam → iem、iab → ieb、iou → ieu，如 甜 diem5、小 sieu2。
+- 枫凤（`bh`）：与府城基本相同，但没有闭口韵，iam → iêng、iab → iêg，如 甜 diêng5。
+
 ```
 pinyin_tool.pinyin('恁揭阳')['result'] # 潮州府城口音
 pinyin_tool.pinyin('恁揭阳',accent='st')['result'] # 转汕头口音
@@ -132,6 +148,26 @@ pinyin_tool.pinyin('恁揭阳',accent='ky')['result'] # 转揭阳口音
 [['恁', ['nêng2']], ['揭阳', ['gêg4'], ['ion5']]]
 
 ```
+有些读音只在特定词里才变，如「家己」（自己）在揭阳读 `ga1 di7|li7`，但「己」单用时不变。这类情况写成词级映射，见【13、自定义口音】：
+
+```
+pinyin_tool.pinyin('我家己去', accent='ky')['pinyin_seq']                  # ua2 ga1 di7|li7 ke3
+pinyin_tool.pinyin('己', accent='ky')['pinyin_seq']                        # gi2（不变）
+print(pinyin_tool.convert_accent_between('家己', 'ga1 di7', 'ky', 'st'))  # ga1 gi7
+```
+
+#### 4.1、口音互转
+口音转换（`pypengim/data/accent_convert/` 下的规则和特例表）只描述“府城 → 其它口音”，现在支持任意口音之间互转：先把源口音的读音还原成府城音节，再转到目标口音。
+
+```
+st = pinyin_tool.pinyin('冤家', accent='st', auto_split=False)['pinyin_seq']   # uang1 gê1（汕头）
+print(pinyin_tool.convert_accent_between('冤家', st, 'st', 'ky'))              # uang1 gê1（揭阳）
+print(pinyin_tool.convert_accent_between('冤家', st, 'st', 'tc'))              # uêng1 gê1（府城）
+```
+
+- 读音要和汉字一一对应，数量对不上会抛出 `ValueError`；字不在词典里、读音不属于该字时，原样保留不报错。
+- GUI 里新增了“口音 / 拼音方案互转”区域，可以同时选源 / 目标口音和源 / 目标拼音方案。
+
 #### 5、 分词方式
 中文语境特殊，不同的分词情况，可能会导致不同的读音。通过`auto_split`提供两种分词模式：
 
@@ -250,43 +286,7 @@ print(pinyin_tool.to_scheme('ua2 ng eg4', 'ggns'))
 - 反向解析的限制：斐尔德把 5 调与 8 调都写成 `^`，靠入声韵尾区分；陈恩泉里 `en` 与 `ng` 都写成 `wn`，反向一律取 `ng`（词典里没有 `-en` 韵母）。词典里全部 2700 多个音节在各方案里往返都能还原。
 
 
-#### 9、口音互转
-口音转换（`pypengim/data/accent_convert/` 下的规则和特例表）只描述“府城 → 其它口音”，现在支持任意口音之间互转：先把源口音的读音还原成府城音节，再转到目标口音。口音代码：`tc` 府城、`hs` 现代府城、`bh` 枫凤、`ky` 揭阳、`st` 汕头、`th` 澄海、`gz_c` / `gz_g` 金石、`ap` 庵埠。
-
-- 现代府城（`hs`）：元音高化，iam → iem、iab → ieb、iou → ieu，如 甜 diem5、小 sieu2。
-- 枫凤（`bh`）：与府城基本相同，但没有闭口韵，iam → iêng、iab → iêg，如 甜 diêng5。
-
-### 口音代码表格
-|口音代码|口音名称|适用地区/场景|
-|--|--|--|
-| tc | 府城 | 比较理想的标准府城音|
-| hs | 现代府城| 发生了元音高化；适用于潮州老城区、古巷、登塘、文祠、归湖、意溪、赤凤等地 |
-| bh | 枫凤 | 适用于 湘桥区非古城区域、枫溪、凤塘、浮洋北部、江东北部、官塘、磷溪等地|
-| ky | 揭阳 | 揭东、榕城、潮阳的关埠金灶等地|
-| st | 汕头 | 市区音，其他的鮀浦、外砂-新溪、鸥汀-岐山等地有差异|
-| th | 澄海 | 主要面向澄海城区，其他地区（莲阳、东里、溪南、坝头、盐鸿等）有差异|
-| gz_c | 金石-经典 | 金石、沙溪、龙湖的一些村落|
-| gz_g | 金石-泛 | 金石、沙溪、龙湖、彩塘|
-| ap | 庵埠 | 庵埠镇，内部有差异|
-
-```
-st = pinyin_tool.pinyin('冤家', accent='st', auto_split=False)['pinyin_seq']   # uang1 gê1（汕头）
-print(pinyin_tool.convert_accent_between('冤家', st, 'st', 'ky'))              # uang1 gê1（揭阳）
-print(pinyin_tool.convert_accent_between('冤家', st, 'st', 'tc'))              # uêng1 gê1（府城）
-```
-
-有些读音只在特定词里才变，如「家己」（自己）在揭阳读 `ga1 di7|li7`，但「己」单用时不变。这类情况写成词级映射，见【14、自定义口音】：
-
-```
-pinyin_tool.pinyin('我家己去', accent='ky')['pinyin_seq']                  # ua2 ga1 di7|li7 ke3
-pinyin_tool.pinyin('己', accent='ky')['pinyin_seq']                        # gi2（不变）
-print(pinyin_tool.convert_accent_between('家己', 'ga1 di7', 'ky', 'st'))  # ga1 gi7
-```
-
-- 读音要和汉字一一对应，数量对不上会抛出 `ValueError`；字不在词典里、读音不属于该字时，原样保留不报错。
-- GUI 里新增了“口音 / 拼音方案互转”区域，可以同时选源 / 目标口音和源 / 目标拼音方案。
-
-#### 10、转国际音标（IPA）
+#### 9、转国际音标（IPA）
 输入潮州拼音序列，输出IPA序列（列表格式），其中，每一个item的声母、韵母、声调用空格风格
 ```
 pinyin_seq=pinyin_tool.pinyin('我吃蘑菇中毒了')['pinyin_seq']
@@ -305,7 +305,7 @@ pinyin_tool.from_IPA(pinyin_tool.to_IPA(pinyin_tool.pinyin('潮州')['pinyin_seq
 ```
 
 
-#### 11、音素模式
+#### 10、音素模式
 输出更小的音素单元（【声母 韵母+声调】），主要是便于MFA（Montreal Forced Aligner）等工具的训练
 
 ```
@@ -315,7 +315,7 @@ print(pinyin_tool.to_phoneme(pinyin_seq))
 输出：['ua2', 'ng eg4', 'm o5', 'g ou1', 'd ong3', 'd ag8', 'l iou3']
 ```
 
-#### 12、文本规范化（数字、日期、单位等）
+#### 11、文本规范化（数字、日期、单位等）
 注音前会自动做文本规范化（基于 [wetext](https://github.com/pengzhendong/wetext)，即 WeTextProcessing 的 WFST 规则），按上下文决定数字的读法：年份、电话号码逐字读（1 读“幺”），数值、日期、百分数、温度、单位等按数值读。
 ```
 pinyin_tool.pinyin('2026年12月20日')['pinyin_seq']   # 规范化成“二零二六年十二月二十日”再注音
@@ -332,13 +332,13 @@ n.normalize('今天气温-3.5℃，体重60kg')    # 今天气温负三点五摄
 - 没有上下文的纯数字读法有歧义，如单独的 `120` 会被当作号码读成“幺二零”，`120个` 才读“一百二十个”。拿不准时请手动改写，或关掉规范化。
 - 旧函数仍可用：`utils.num_to_chinese('15')` 逐字转换（【一 幺】五）；`utils.num_to_chinese_smart(text)` 现在等同于 `TextNormalizer().normalize(text)`（原先用 cn2an，已移除该依赖）。
 
-#### 13、字典中不包含的汉字或字符，输出'None'字符。
+#### 12、字典中不包含的汉字或字符，输出'None'字符。
 ```
 print(pinyin_tool.pinyin('*',accent='ky')['result']) # 转揭阳口音
 [['*', ['None']]]
 ```
 
-#### 14、自定义口音
+#### 13、自定义口音
 口音转换分两层：**总体规则 + 特例表**（特例优先级更高）。在 `pypengim/data/accent_convert/accent.yaml` 里增加一项：
 ```accent.yaml
 new_accent:
@@ -376,7 +376,7 @@ new_accent:
 
 
 
-#### 15、拼音反查（类似输入法）
+#### 14、拼音反查（类似输入法）
 输入潮拼，查出对应的字和词。可以不加空格连续输入：
 ```
 r = pinyin_tool.lookup('suantao')
@@ -399,9 +399,9 @@ pinyin_tool.lookup('geegion')['words'][0]        # 揭阳 gig4 iên5，匹配方
 - GUI 里新增了“拼音反查”区域。
 
 - **兼容不懂的用户**：`x` 会先转成 `s`（如 `xuan` 等同 `suan`）。
-- 输入的音节会做合法性检查（见 15.1），不合法的音节（如 `ziu4`、`fuh4`）不会匹配。
+- 输入的音节会做合法性检查（见 14.1），不合法的音节（如 `ziu4`、`fuh4`）不会匹配。
 
-#### 15.1、潮拼合法性检查
+#### 14.1、潮拼合法性检查
 音节 =（声母）+ 韵母 + 声调。`pypengim.validity` 检查一个写法是否是合法的潮拼音节：
 ```
 from pypengim.validity import check, is_valid
@@ -421,7 +421,7 @@ pinyin_tool.check_syllable('ziu4')       # (False, '非入声音节不能带 4�
   - 入声（`-h`、`-b`、`-g` 收尾，`-ng` 不算；自成音节 `ngh`、`hngh` 也算入声）只能带 4、8 调；
   - 其余舒声、鼻化韵、自成音节鼻音只能带 1、2、3、5、6、7 调。
 
-#### 16、谐音字转正字
+#### 15、谐音字转正字
 潮汕人在微信、抖音等平台常把字写成同音或近音的谐音字（如 瓦=我、吕=你、爱=欲）。对照表在 `pypengim/data/word_dict/homophone_substitution.txt`，每行 `谐音字#正字#拼音#普通话释义`。
 ```
 pinyin_tool.to_standard('瓦黄北吕')                 # '我唔𧧸你'
@@ -432,7 +432,7 @@ pinyin_tool.pinyin('瓦黄北吕', homophone=True)['pinyin_seq']   # 'ua2 m6 bag
 
 from pypengim.homophone import HomophoneConverter
 conv = HomophoneConverter()
-conv.convert('瓦莫吕')                              # '我孬你'
+conv.convert('瓦黄北吕')                            # '我唔𧧸你'
 conv.lookup('吕')[0].to_dict()                      # {'word': '吕', 'standard': '你', 'pinyin': 'le2', ...}
 ```
 - 转换时最长优先，只取首选正字；谐音字和正字相同的（如 无、落雨）不变。
@@ -481,8 +481,6 @@ python gui_server.py          # 可加端口号，默认 7860
 http://127.0.0.1:7860
 ```
 
-![界面](./image/gui.jpg)
-
 
 ### [潮州话拼音方案](http://www.czyzd.com/data/chaopin)和标准音
 目前，在各种潮汕话的文字或网络资料中，最通用的是广东省教育部门于1960年9月公布的潮州话拼音方案（Pêng'im），该方案以汕头市的口音为基础，以拉丁字母拼写语音，声调标数字显示，总共包括了17个声母（不计零声母）、59个韵母、8个基础声调。
@@ -528,9 +526,15 @@ http://127.0.0.1:7860
 ### 致谢
 
 pujdict： https://pujdict.sourceforge.io/
+
 潮州音字典：http://www.czyzd.com/
+
 潮州母语网/潮典： https://www.mogher.com/
+
 learnteochew： https://learnteochew.com/
+
 汉语国学网：https://www.hanyuguoxue.com/
+
 词典网/澳典：https://zidian.odict.net/bujian/
+
 字统网：https://zi.tools/
