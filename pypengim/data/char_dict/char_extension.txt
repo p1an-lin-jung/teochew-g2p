@@ -5,7 +5,8 @@
 昣#diang1
 吤#gai2
 𫩯#kah4
-嘢#ia1
+倻#ia1
+𭒅#ia1
 𠿬#sah4
 媠#sui2
 𠯋#hia2
@@ -21,8 +22,8 @@
 姃#zian5
 塗#tou5
 䉔#cuan1
-骙#kui5
-鑅#iong5
+
+
 䕧#gao6
 捔#gag8
 𡛂#i1
@@ -57,7 +58,7 @@
 蜺#ghoi5
 粦#ling5
 𢫙#co7
-釭#gang1
+
 𤞚#siou2
 從#dang5|dêng5
 𫈉#oin2
@@ -67,7 +68,7 @@
 𰓗#rih8
 摱#muan1
 𪾧#nian3
-溎#gui3
+
 𰔖#sêg4
 捼#ruê5
 𭴡#bêng1
@@ -100,7 +101,7 @@
 𡐋#zao5
 𬠕#guai1
 𰪲#koh8
-珶#di6
+
 㪪#soih4
 𥈔#ian1
 燳#ciên7
@@ -143,6 +144,9 @@
 熌#sih4
 𠺕#laoh4
 潲#siou5
+悾#kong2
+𢘙#lang6
+
 A#êi1|ê1
 B#bi1|bhi1
 C#si1
@@ -170,8 +174,13 @@ X#ê2 keh4 seh4
 Y#uai1
 Z#rêi1
 
-悾#kong2
-𢘙#lang6
+
+% 人名用字补充：
+骙#kui5
+鑅#iong5
+釭#gang1
+溎#gui3
+珶#di6
 妧#nguêng2
 堒#kung1
 瑧#zing1

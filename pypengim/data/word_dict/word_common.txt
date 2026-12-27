@@ -4774,7 +4774,8 @@
 相争#siê1 zên1
 相亲#siang1 cing1
 相叫好#siê1 giê3 ho2
-相通#siang1|siê1 tong1|tang3
+相通#siang1 tong1
+相亘#siê1 tang3
 相送#siê1 sang3
 相骂#siê1 mên7
 相遇#siê1 ngon6
@@ -8241,6 +8242,7 @@
 学着#oh8 diêh4
 描述#bhiê5 sug8
 爸爸#ba5 ba5
+妈妈#man5 man5
 冲业绩#cong1 ngiab8 zêh4
 一家#zêg8 gê1
 中段#dong1 deng7
@@ -8291,7 +8293,6 @@
 两名#non6 mian5
 大自然#dai6 ze6 riêng5
 量力而行#liang6 lag8 re5 gian5
-好长#hoh4 deng5
 行乐#gian5 lag8
 转危为安#zuêng2 nguin5 ui5 uan1
 大池#dua7 di5

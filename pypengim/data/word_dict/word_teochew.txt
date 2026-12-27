@@ -125,9 +125,23 @@
 日昼#rig8 dao3
 眠起早#mung5 ki2 za2
 眠早#mên2 za2
-明日#man2|muan2 rig8
-明眠早#man2|muan2 mên2 za2
-今日#gim1|gian2 rig8
+明日#man3 rig8
+暪日#muan3 rig8
+明眠早#man3 mên2 za2
+暪眠早#muan3 mên2 za2
+暪下旰#muan3 ê6 gua3
+暪起#muan3 ki2
+暪起早#muan3 ki2 za2
+暪夜#muan3 mên5
+暪夜昏#muan3 mên5 hng1
+暪夜昏仔#muan3 mên5 hng1 gian2
+暪眠起#muan3 ming5 ki2
+暪眠起早#muan3 ming5 ki2 za2
+暪日昼#muan3 rig8 dao3
+暪早#muan3 za2
+暪早后日#muan3 za2 ao6 rig8
+今日#gim1
+仔日#gian2 rig8
 今夜#gim1 mên5
 暝囝#mêng1 gian2
 翁姐#ang1 zia2
@@ -261,7 +275,7 @@
 载土#zai3 tou2
 红土#ang5 tou2
 番葛#hung1 guah4
-明夜#man2|muan2 mên5
+明夜#man3 mên5
 衹块#zi2 go3
 衹撮#zi2 coh4
 者是#zia2 si6
@@ -318,7 +332,7 @@
 行来行去#gian5 lai5 gian5 ke3
 行近路#gian5 geng6 lou7
 够个#gao3 gai5
-连嘢#liêng5 ia1
+连㖿#liêng5 ia1
 唔敢#m6 gan2
 看着#toin2 diêh4
 桥顶#giê5 dêng2
@@ -436,7 +450,9 @@
 一主#zêg8 zu2
 呵咾#o1 lo2
 通日#tang3 rig8
+亘日#tang3 rig8
 通旰#tang3 gua3
+亘旰#tang3 gua3
 许种#he2 zêng2
 头眩#tao5 hing5
 面顶#ming7 dêng2
@@ -594,6 +610,7 @@
 嘴掰阔#cui3 bêh4 kuah4
 遐吱#hia1 gi1
 㖿吱#ia1 gi1
+㖿人#ia6 nang5
 石叻#sig8 lag8
 宽宽行#kuan1 kuan1 gian5
 吃吃叫#keh4 keh4 giê3
@@ -629,7 +646,6 @@
 好如#hoh4 ru5
 洪丛#ang5 zang5
 零下#lang5 ê7
-通日#tang3 rig8
 裤橛#kou3 guêh8
 想定#siên6 dian7
 擘债#bêh4 zê3
@@ -729,7 +745,7 @@
 好瘾#hoh4 ngiêng3
 瘾#ngiêng3
 暝暗#mên1 am3
-夜昏囝#mêng1 hng1 gian2
+夜昏囝#mên5 hng1 gian2
 曱甴#ga1 zuah8
 使匸#sai2 soih4
 冤家挠债#uêng1 gê1 la6 zê3
